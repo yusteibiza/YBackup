@@ -57,26 +57,29 @@ public static class DifferentialBackupService
                 var full = FindRestoreChain(archivePath)[0];
                 var baseManifest = ReadManifest(full);
                 var baseFiles = baseManifest?.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var latest = FindRestoreChain(archivePath).Select(ReadManifest).LastOrDefault(item => item is not null);
                 var targetFiles = manifest.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var targetSet = selectedFiles ?? targetFiles;
+                var targetSet = selectedFiles ?? latest?.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? targetFiles;
                 if (selectedFiles is null)
                 {
-                    var chainManifests = FindRestoreChain(archivePath).Select(ReadManifest).Where(item => item is not null).Cast<Manifest>().ToArray();
-                    var sourceFiles = chainManifests.FirstOrDefault(item => item.Kind == "full")?.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? baseFiles;
+                    var sourceFiles = baseManifest?.Files.Select(item => item.RelativePath).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? baseFiles;
                     foreach (var oldFile in sourceFiles.Where(item => !targetSet.Contains(item) && !IsBackupArtifact(destination, BackupService.SafeDestinationPath(destination, item))))
                     {
                         var outputPath = BackupService.SafeDestinationPath(destination, oldFile);
                         if (File.Exists(outputPath)) File.Delete(outputPath);
                     }
+                    var targetDirectories = targetSet.SelectMany(path => Ancestors(path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
                     foreach (var directory in Directory.EnumerateDirectories(destination, "*", SearchOption.AllDirectories).OrderByDescending(path => path.Length))
                     {
-                        if (!IsBackupArtifact(destination, directory) && Directory.Exists(directory) && !Directory.EnumerateFileSystemEntries(directory).Any())
-                            Directory.Delete(directory);
+                        if (IsBackupArtifact(destination, directory)) continue;
+                        var relative = Path.GetRelativePath(destination, directory).Replace('\\', '/');
+                        if (!targetDirectories.Contains(relative) && !Directory.EnumerateFileSystemEntries(directory).Any(IsBackupArtifact))
+                            Directory.Delete(directory, recursive: true);
                     }
                 }
-                await RestoreArchiveEntriesAsync(full, destination, selectedFiles, ct);
+                    await RestoreArchiveEntriesAsync(full, destination, null, ct);
             }
-            await RestoreArchiveEntriesAsync(archivePath, destination, selectedFiles, ct);
+            await RestoreArchiveEntriesAsync(archivePath, destination, manifest.Kind == "differential" ? null : selectedFiles, ct);
             ActivityLog.Add($"Copia {(manifest.Kind == "full" ? "completa" : "diferencial")} restaurada.", "Información", "Restauración", destination);
             return new(true, $"Copia reconstruida en:\n{Path.GetFullPath(destination)}");
         }
@@ -152,60 +155,56 @@ public static class DifferentialBackupService
         await stateGuard.WaitAsync(ct);
         try
         {
-        var statePath = Path.Combine(destination, $".{name}.ybackup-state.json");
-        var prior = LoadState(statePath);
-        if (prior is not null && !File.Exists(FindArchiveForId(destination, prior.BackupId))) prior = null;
-        if (prior is { Kind: "differential" } && FindRestoreBase(destination, prior) is null) prior = null;
-        if (request.Kind == BackupKind.Differential && (prior is null || prior.Kind != "full" || !File.Exists(FindArchiveForId(destination, prior.BackupId))))
-            return new(false, "La copia completa base ya no está disponible. Crea una copia completa nueva antes de continuar con diferenciales.");
-        var snapshot = await SnapshotAsync(source, progress, ct);
-        var full = prior is null || request.Kind == BackupKind.Full;
-        var parent = full ? null : prior!.BackupId;
-        if (!full && prior!.Kind == "differential")
-        {
-            var deletedFromBase = LoadManifest(FindRestoreBase(destination, prior))?.Files.Select(item => item.RelativePath).Except(snapshot.Keys, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
-            if (deletedFromBase.Length > 0) return new(false, $"La copia diferencial detectó {deletedFromBase.Length} archivos eliminados desde la base. Crea una copia completa para mantener una restauración exacta.");
-        }
-        var current = snapshot.Values.ToList();
-        if (!full)
-        {
-            var fullBase = prior!.Kind == "full" ? prior : LoadManifest(FindRestoreBase(destination, prior));
-            if (fullBase is null) return new(false, "No se encuentra la copia completa base. Crea una copia completa nueva.");
-            var old = fullBase.Files.ToDictionary(f => f.RelativePath, StringComparer.OrdinalIgnoreCase);
-            current = snapshot.Values.Where(item => !old.TryGetValue(item.RelativePath, out var previous) || previous.Sha256 != item.Sha256).ToList();
-        }
-        var id = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
-        var output = Path.Combine(destination, $"{name}-{(full ? "full" : "diff")}-{id}.zip");
-        var manifestEntry = new Manifest(id, full ? "full" : "differential", parent, DateTime.UtcNow, current);
-        try
-        {
-            await using (var stream = File.Create(output))
-            using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
+            var statePath = Path.Combine(destination, $".{name}.ybackup-state.json");
+            var prior = LoadState(statePath);
+            if (prior is not null && !File.Exists(FindArchiveForId(destination, prior.BackupId))) prior = null;
+            if (prior is { Kind: "differential" } && FindRestoreBase(destination, prior) is null) prior = null;
+            if (request.Kind == BackupKind.Differential && (prior is null || FindRestoreBase(destination, prior) is null))
+                return new(false, "La copia completa base ya no está disponible. Crea una copia completa nueva antes de continuar con diferenciales.");
+            var snapshot = await SnapshotAsync(source, progress, ct);
+            var full = prior is null || request.Kind == BackupKind.Full;
+            var parent = full ? null : FindRestoreChain(FindArchiveForId(destination, prior!.BackupId)!)[0] is { } baseArchive ? GetBackupId(baseArchive) : null;
+            var fullBase = full ? null : LoadManifest(FindRestoreBase(destination, prior!));
+            if (!full && fullBase is null) return new(false, "No se encuentra la copia completa base. Crea una copia completa nueva.");
+            if (!full)
             {
-                var meta = archive.CreateEntry(".ybackup/manifest.json");
-                await using (var entry = meta.Open()) await JsonSerializer.SerializeAsync(entry, manifestEntry, cancellationToken: ct);
-                foreach (var item in current)
-                {
-                    ct.ThrowIfCancellationRequested();
-                    var path = Directory.Exists(source) ? Path.Combine(source, item.RelativePath.Replace('/', Path.DirectorySeparatorChar)) : source;
-                    if (!File.Exists(path)) continue;
-                    var entry = archive.CreateEntry(item.RelativePath, request.Level == CompressionLevel.Fast ? System.IO.Compression.CompressionLevel.Fastest : System.IO.Compression.CompressionLevel.Optimal);
-                    await using var target = entry.Open();
-                    await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
-                    await input.CopyToAsync(target, 131072, ct);
-                    progress?.Invoke($"Guardando cambio: {item.RelativePath}");
-                }
+                var deletedFromBase = fullBase!.Files.Select(item => item.RelativePath).Except(snapshot.Keys, StringComparer.OrdinalIgnoreCase).ToArray();
+                if (deletedFromBase.Length > 0) return new(false, $"La copia diferencial detectó {deletedFromBase.Length} archivos eliminados desde la base. Crea una copia completa para mantener una restauración exacta.");
             }
-        await File.WriteAllTextAsync(statePath, JsonSerializer.Serialize(new State(id, full ? "full" : "differential", parent, snapshot.Values.ToList()), new JsonSerializerOptions { WriteIndented = true }), ct);
-            ActivityLog.Add($"Copia {(full ? "completa" : "diferencial")} «{request.Name}» creada con {current.Count} archivos.", path: output);
-            BackupService.ApplyRetention(destination, name, request.RetentionCount);
-            return new(true, $"Copia {(full ? "completa" : "diferencial")} guardada en:\n{output}\nArchivos incluidos: {current.Count}", output);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
-        {
-            try { File.Delete(output); } catch (IOException) { }
-            return new(false, $"Error en copia diferencial: {ex.Message}");
-        }
+            var priorFullFiles = fullBase?.Files.ToDictionary(f => f.RelativePath, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, ManifestEntry>(StringComparer.OrdinalIgnoreCase);
+            var current = full ? snapshot.Values.ToList() : snapshot.Values.Where(item => !priorFullFiles.TryGetValue(item.RelativePath, out var previous) || previous.Sha256 != item.Sha256).ToList();
+            var id = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
+            var output = Path.Combine(destination, $"{name}-{(full ? "full" : "diff")}-{id}.zip");
+            var manifestEntry = new Manifest(id, full ? "full" : "differential", parent, DateTime.UtcNow, full ? snapshot.Values.ToList() : current);
+            try
+            {
+                await using (var stream = File.Create(output))
+                using (var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create))
+                {
+                    var meta = archive.CreateEntry(".ybackup/manifest.json");
+                    await using (var entry = meta.Open()) await JsonSerializer.SerializeAsync(entry, manifestEntry, cancellationToken: ct);
+                    foreach (var item in current)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var path = Directory.Exists(source) ? Path.Combine(source, item.RelativePath.Replace('/', Path.DirectorySeparatorChar)) : source;
+                        if (!File.Exists(path)) continue;
+                        var entry = archive.CreateEntry(item.RelativePath, request.Level == CompressionLevel.Fast ? System.IO.Compression.CompressionLevel.Fastest : System.IO.Compression.CompressionLevel.Optimal);
+                        await using var target = entry.Open();
+                        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+                        await input.CopyToAsync(target, 131072, ct);
+                        progress?.Invoke($"Guardando cambio: {item.RelativePath}");
+                    }
+                }
+                await File.WriteAllTextAsync(statePath, JsonSerializer.Serialize(new State(id, full ? "full" : "differential", parent, snapshot.Values.ToList()), new JsonSerializerOptions { WriteIndented = true }), ct);
+                ActivityLog.Add($"Copia {(full ? "completa" : "diferencial")} «{request.Name}» creada con {current.Count} archivos.", path: output);
+                BackupService.ApplyRetention(destination, name, request.RetentionCount);
+                return new(true, $"Copia {(full ? "completa" : "diferencial")} guardada en:\n{output}\nArchivos incluidos: {current.Count}", output);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
+            {
+                try { File.Delete(output); } catch (IOException) { }
+                return new(false, $"Error en copia diferencial: {ex.Message}");
+            }
         }
         finally { stateGuard.Release(); }
     }
@@ -264,6 +263,16 @@ public static class DifferentialBackupService
             if (Path.GetFileName(full).StartsWith(".", StringComparison.Ordinal)) return true;
         }
         return Path.GetFileName(full).Contains(".ybackup-", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static IEnumerable<string> Ancestors(string relativePath)
+    {
+        var index = relativePath.LastIndexOf('/');
+        while (index > 0)
+        {
+            yield return relativePath[..index];
+            index = relativePath[..index].LastIndexOf('/');
+        }
     }
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> StateGuards = new(StringComparer.OrdinalIgnoreCase);

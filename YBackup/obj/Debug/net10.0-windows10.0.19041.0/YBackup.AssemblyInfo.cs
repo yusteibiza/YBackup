@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("YBackup")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0fd0d9641e5232aa37418968765c800f4243019e")]
 [assembly: System.Reflection.AssemblyProductAttribute("YBackup")]
 [assembly: System.Reflection.AssemblyTitleAttribute("YBackup")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
