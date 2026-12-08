@@ -201,10 +201,22 @@ public static class LocalizationService
         foreach (var (source, translations) in DynamicFragments.OrderByDescending(item => item.Source.Length))
             foreach (var translated in translations)
                 if (!string.IsNullOrEmpty(translated) && translated != source)
-                    value = value.Replace(translated, source, StringComparison.Ordinal);
+                    value = RestoreFragment(value, source, translated);
         foreach (var (source, catalan) in DynamicCatalanFragments.OrderByDescending(item => item.Source.Length))
-            value = value.Replace(catalan, source, StringComparison.Ordinal);
+            value = RestoreFragment(value, source, catalan);
         return value;
+    }
+
+    private static string RestoreFragment(string value, string source, string translation)
+    {
+        if (source == translation) return value;
+        if (!source.Contains(translation, StringComparison.Ordinal))
+            return value.Replace(translation, source, StringComparison.Ordinal);
+
+        // Match the complete source first so "Informació" doesn't rewrite "Información".
+        var alternatives = System.Text.RegularExpressions.Regex.Escape(source) + "|" +
+            System.Text.RegularExpressions.Regex.Escape(translation);
+        return System.Text.RegularExpressions.Regex.Replace(value, alternatives, _ => source);
     }
 
     private static void UpdateOriginal(ref string? original, string current)
@@ -939,6 +951,7 @@ public static class LocalizationService
         , ["Listo para empezar."] = ["A punt per començar.", "Ready to start.", "Prêt à démarrer.", "Pronto per iniziare.", "Pronto para começar."]
         , ["Interfaz"] = ["Interfície", "Interface", "Interface", "Interfaccia", "Interface"]
         , ["Error"] = ["Error", "Error", "Erreur", "Errore", "Erro"]
+        , ["Información"] = ["Informació", "Information", "Information", "Informazioni", "Informação"]
         , ["CONFIRMACIÓN"] = ["CONFIRMACIÓ", "CONFIRMATION", "CONFIRMATION", "CONFERMA", "CONFIRMAÇÃO"]
         , ["Consulta los detalles de cada copia, restauración y tarea."] = ["Consulta els detalls de cada còpia, restauració i tasca.", "View details for each backup, restore, and task.", "Consultez les détails de chaque sauvegarde, restauration et tâche.", "Consulta i dettagli di ogni backup, ripristino e attività.", "Consulte os detalhes de cada cópia, restauro e tarefa."]
         , ["Recupera una copia anterior de tus archivos o bases de datos."] = ["Recupera una còpia anterior dels fitxers o de les bases de dades.", "Restore an earlier backup of your files or databases.", "Restaurez une sauvegarde précédente de vos fichiers ou bases de données.", "Ripristina una copia precedente dei file o dei database.", "Recupere uma cópia anterior dos seus ficheiros ou bases de dados."]
