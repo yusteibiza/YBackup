@@ -1371,12 +1371,18 @@ public sealed partial class MainWindow : Window
             Text = "Preparando la copia…",
             FontSize = 12,
             TextWrapping = Microsoft.UI.Xaml.TextWrapping.Wrap,
-            MaxWidth = 520,
             Foreground = Brush("TextSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Center
         };
-        var progressContent = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, MinWidth = 420, Padding = new Thickness(8, 12, 8, 12) };
+        var progressContent = new Grid
+        {
+            ColumnSpacing = 14,
+            MaxWidth = 540,
+            Padding = new Thickness(0, 8, 0, 8),
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }
+        };
         progressContent.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetColumn(progressText, 1);
         progressContent.Children.Add(progressText);
         var progressDialog = new ContentDialog
         {

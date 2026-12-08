@@ -192,7 +192,7 @@ public sealed class SchedulePage : UserControl
         {
             Content = _sourceItems,
             Height = 212,
-            Padding = new Thickness(0, 0, 16, 0),
+            Padding = new Thickness(16, 0, 16, 0),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Enabled,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -206,7 +206,7 @@ public sealed class SchedulePage : UserControl
             BorderBrush = PageFactory.Brush("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
-            Padding = new Thickness(8),
+            Padding = new Thickness(0, 8, 0, 8),
             MinHeight = 226,
             Child = _sourceScrollViewer
         });
@@ -1036,16 +1036,15 @@ public sealed class SchedulePage : UserControl
         message.TextWrapping = TextWrapping.Wrap;
         var startInfo = PageFactory.Text($"Inicio: {startedAt:dd/MM/yyyy HH:mm:ss}", 12, false, "TextSecondaryBrush");
         var elapsedInfo = PageFactory.Text("Tiempo transcurrido: 00:00:00", 12, true, "AccentBrush");
-        var progressDetails = new StackPanel { Spacing = 8, MaxWidth = 480 };
+        var progressDetails = new StackPanel { Spacing = 8 };
         progressDetails.Children.Add(message);
         progressDetails.Children.Add(startInfo);
         progressDetails.Children.Add(elapsedInfo);
         var progressContent = new Grid
         {
             ColumnSpacing = 14,
-            MinWidth = 420,
             MaxWidth = 540,
-            Padding = new Thickness(8, 12, 8, 12),
+            Padding = new Thickness(0, 8, 0, 8),
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }
         };
         progressContent.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Top });
