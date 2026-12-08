@@ -333,15 +333,8 @@ public sealed partial class MainWindow : Window
         var showingTasks = key == "Tareas";
         var showDashboard = key == "Inicio";
         NewTaskButton.Visibility = showingTasks || showDashboard ? Visibility.Visible : Visibility.Collapsed;
-        NewBackupButton.Visibility = showingTasks || key == "Actividad" ? Visibility.Collapsed : Visibility.Visible;
+        NewBackupButton.Visibility = showDashboard ? Visibility.Visible : Visibility.Collapsed;
         HeaderRestoreButton.Visibility = NewBackupButton.Visibility;
-        NewBackupButton.Style = showDashboard ? HeaderRestoreButton.Style : NewTaskButton.Style;
-        var restoreIndex = showDashboard ? 1 : 0;
-        if (HeaderActions.Children[restoreIndex] != HeaderRestoreButton)
-        {
-            HeaderActions.Children.Remove(HeaderRestoreButton);
-            HeaderActions.Children.Insert(restoreIndex, HeaderRestoreButton);
-        }
         BreadcrumbText.Text = key == "Inicio" ? "Resumen" : page.Title;
         PageTitle.Text = key == "Inicio" ? GetHomeGreeting() : page.Title;
         PageSubtitle.Text = page.Subtitle;
