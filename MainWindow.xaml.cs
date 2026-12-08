@@ -116,6 +116,10 @@ public sealed partial class MainWindow : Window
         MainScrollViewer.Loaded += (_, _) => ApplyInterfaceZoom(LoadInterfaceZoom());
         ActiveTheme = AppRoot.ActualTheme;
         PageFactory.ApplyAccent(Services.Preferences.Get("Accent", "Default"));
+        NewTaskButton.Resources["ButtonBackgroundPointerOver"] = Brush("PrimaryButtonPointerOverBrush");
+        NewTaskButton.Resources["ButtonBackgroundPressed"] = Brush("PrimaryButtonPressedBrush");
+        NewTaskButton.Resources["ButtonForegroundPointerOver"] = Brush("PrimaryButtonForegroundBrush");
+        NewTaskButton.Resources["ButtonForegroundPressed"] = Brush("PrimaryButtonForegroundBrush");
         ThemeIcon.Glyph = AppRoot.ActualTheme == ElementTheme.Dark ? "\uE708" : "\uE793";
         AppRoot.ActualThemeChanged += (_, _) =>
         {

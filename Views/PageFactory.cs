@@ -49,7 +49,19 @@ internal static class PageFactory
         if (dictionary["AccentBrush"] is SolidColorBrush accentBrush) accentBrush.Color = accent;
         if (dictionary["AccentSoftBrush"] is SolidColorBrush softBrush) softBrush.Color = soft;
         if (dictionary["PrimaryButtonForegroundBrush"] is SolidColorBrush foregroundBrush) foregroundBrush.Color = foreground;
+        // Move the interaction colors away from the text color so the button
+        // stays legible even with the lightest or darkest accent choices.
+        var target = foreground.R >= 128 ? 0 : 255;
+        if (dictionary["PrimaryButtonPointerOverBrush"] is SolidColorBrush hoverBrush)
+            hoverBrush.Color = Blend(accent, target, 0.20);
+        if (dictionary["PrimaryButtonPressedBrush"] is SolidColorBrush pressedBrush)
+            pressedBrush.Color = Blend(accent, target, 0.28);
     }
+
+    private static Windows.UI.Color Blend(Windows.UI.Color source, int target, double amount) =>
+        ToColor(((int)Math.Round(source.R + (target - source.R) * amount),
+                 (int)Math.Round(source.G + (target - source.G) * amount),
+                 (int)Math.Round(source.B + (target - source.B) * amount)));
 
     public static SolidColorBrush Brush(string key)
     {

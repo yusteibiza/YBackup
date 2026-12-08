@@ -32,6 +32,8 @@
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="{ThemeResource AccentSoftColor}" />
                     <SolidColorBrush x:Key="NavHoverBrush" Color="{ThemeResource NavHoverColor}" />
                     <SolidColorBrush x:Key="PrimaryButtonForegroundBrush" Color="{ThemeResource PrimaryButtonForegroundColor}" />
+                    <SolidColorBrush x:Key="PrimaryButtonPointerOverBrush" Color="#004C93" />
+                    <SolidColorBrush x:Key="PrimaryButtonPressedBrush" Color="#004284" />
                     <SolidColorBrush x:Key="CanvasBrush" Color="{ThemeResource CanvasColor}" />
                     <SolidColorBrush x:Key="SurfaceBrush" Color="{ThemeResource SurfaceColor}" />
                     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{ThemeResource SurfaceAltColor}" />
@@ -71,6 +73,8 @@
                     <SolidColorBrush x:Key="AccentSoftBrush" Color="{ThemeResource AccentSoftColor}" />
                     <SolidColorBrush x:Key="NavHoverBrush" Color="{ThemeResource NavHoverColor}" />
                     <SolidColorBrush x:Key="PrimaryButtonForegroundBrush" Color="{ThemeResource PrimaryButtonForegroundColor}" />
+                    <SolidColorBrush x:Key="PrimaryButtonPointerOverBrush" Color="#80D7FF" />
+                    <SolidColorBrush x:Key="PrimaryButtonPressedBrush" Color="#8DDCFF" />
                     <SolidColorBrush x:Key="CanvasBrush" Color="{ThemeResource CanvasColor}" />
                     <SolidColorBrush x:Key="SurfaceBrush" Color="{ThemeResource SurfaceColor}" />
                     <SolidColorBrush x:Key="SurfaceAltBrush" Color="{ThemeResource SurfaceAltColor}" />
