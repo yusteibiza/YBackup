@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="YBackup" Manufacturer="YBackup" Version="$(var.ProductVersion)"
+           Language="3082" UpgradeCode="{CFED1E5D-2AA3-4775-BE7D-D9AE05504B22}"
+           Scope="perMachine" InstallerVersion="500">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="Ya está instalada una versión más reciente de YBackup." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="medium" />
+    <Launch Condition="Installed OR VersionNT64"
+            Message="YBackup requiere Windows de 64 bits." />
+    <Icon Id="YBackupIcon" SourceFile="$(var.PayloadDir)\Assets\YBackup.ico" />
+    <Property Id="ARPPRODUCTICON" Value="YBackupIcon" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="YBackup" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="{35706479-327B-4A9D-ACED-B72CC6B33D05}" Bitness="always64">
+        <Shortcut Id="YBackupShortcut" Name="YBackup" Target="[INSTALLFOLDER]YBackup.exe"
+                  WorkingDirectory="INSTALLFOLDER" Icon="YBackupIcon" />
+        <RegistryValue Root="HKLM" Key="Software\YBackup\Installer" Name="StartMenuShortcut"
+                       Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+    <Feature Id="YBackupFeature" Title="YBackup" Level="1">
+      <ComponentGroupRef Id="PayloadComponents" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+  </Package>
+  <Fragment>
+    <ComponentGroup Id="PayloadComponents" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PayloadDir)\**">
+        <Exclude Files="$(var.PayloadDir)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
+</Wix>
