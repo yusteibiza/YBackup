@@ -1,3 +1,4 @@
 <Solution>
-  <Project Path="YBackup/YBackup.csproj" />
+  <Project Path="YBackup.csproj" />
+  <Project Path="YBackup.TaskRunner/YBackup.TaskRunner.csproj" />
 </Solution>

@@ -1,0 +1,890 @@
+%PDF-1.4
+%????
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R 23 0 R 25 0 R] /Count 11 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 2742 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (YBackup · protección de datos) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (YBackup crea copias de archivos, carpetas y bases de datos; puede guardarlas en disco) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (local, OneDrive o Google Drive, programarlas y restaurarlas.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (Al crear una copia, YBackup lee los orígenes y escribe un archivo nuevo en el destino.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (Para empezar, prueba con pocos archivos, verifica el resultado y restaura en una carpeta) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 574 Td (temporal.) Tj ET
+0.91 0.95 0.99 rg 48 521 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 528 Td (Resumen) Tj ET
+0.00 0.47 0.83 rg 51 500 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 498 Td (El panel muestra copias registradas, almacenamiento, próxima ejecución, estado del sistema) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 484 Td (y actividad reciente.) Tj ET
+0.00 0.47 0.83 rg 51 472 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 470 Td (Los accesos permiten abrir el registro, gestionar destinos o configurar tareas.) Tj ET
+0.00 0.47 0.83 rg 51 458 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 456 Td (La próxima ejecución indica la siguiente tarea que Windows tenga programada.) Tj ET
+0.91 0.95 0.99 rg 48 403 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 410 Td (Copias de seguridad manuales) Tj ET
+0.00 0.47 0.83 rg 51 382 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 380 Td (En Copias de seguridad, escribe un nombre y añade uno o varios archivos y carpetas.) Tj ET
+0.00 0.47 0.83 rg 51 368 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 366 Td (Puedes añadir varios archivos desde el selector y repetir la selección para incorporar más) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 352 Td (orígenes.) Tj ET
+0.00 0.47 0.83 rg 51 340 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 338 Td (Cada carpeta tiene la opción Incluir subcarpetas: activada copia también su contenido;) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 324 Td (desactivada copia solo los archivos que están directamente en esa carpeta.) Tj ET
+0.00 0.47 0.83 rg 51 312 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 310 Td (Revisa la lista y quita los elementos que no quieras incluir.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 1 de 11) Tj ET
+
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3133 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Formato, compresión y cifrado) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (ZIP agrupa los archivos en un archivo comprimido; el nivel Equilibrado, Rápido o Máximo) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (cambia el tiempo y el tamaño, y Sin compresión guarda las entradas sin comprimir.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (El formato Contenedor sin compresión usa la extensión .backup.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (El cifrado AES-256 está disponible para archivos ZIP de tareas y copias manuales de) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 574 Td (archivos.) Tj ET
+0.00 0.47 0.83 rg 51 562 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 560 Td (Marca Cifrar ZIP con AES-256 para habilitar la contraseña.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (Una contraseña escrita con la casilla desactivada no protege el archivo.) Tj ET
+0.00 0.47 0.83 rg 51 534 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 532 Td (La contraseña es obligatoria para extraer un ZIP cifrado; YBackup no puede recuperarla si) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 518 Td (la pierdes.) Tj ET
+0.91 0.95 0.99 rg 48 465 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 472 Td (Copias completas, diferenciales e incrementales) Tj ET
+0.00 0.47 0.83 rg 51 444 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 442 Td (Completa guarda todos los archivos y establece la base de una cadena.) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (Diferencial guarda los cambios desde la última completa; para recuperar un punto) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 414 Td (diferencial hacen falta la completa y la diferencial elegida.) Tj ET
+0.00 0.47 0.83 rg 51 402 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 400 Td (Incremental guarda los cambios desde la copia anterior; para recuperar un punto incremental) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 386 Td (hacen falta la completa y todas las incrementales posteriores, en orden.) Tj ET
+0.00 0.47 0.83 rg 51 374 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 372 Td (Conserva toda la cadena.) Tj ET
+0.00 0.47 0.83 rg 51 360 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 358 Td (Estas modalidades requieren orígenes de archivos o carpetas y formato ZIP sin AES-256.) Tj ET
+0.00 0.47 0.83 rg 51 346 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 344 Td (Empieza con una completa.) Tj ET
+0.00 0.47 0.83 rg 51 332 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 330 Td (Si falta una pieza o se detectan eliminaciones que no puede representar con seguridad, crea) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 316 Td (otra completa.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 2 de 11) Tj ET
+
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 4068 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Archivos junto con una base de datos) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (En una copia manual se elige archivos y carpetas o bases de datos.) Tj ET
+0.00 0.47 0.83 rg 51 618 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 616 Td (Una tarea programada puede combinar archivos y carpetas con una base seleccionada.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (YBackup crea salidas separadas para los archivos y para la base, aunque comparten el) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 588 Td (destino principal y los destinos adicionales elegidos.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (Las tareas que incluyen una base deben ser completas; diferencial e incremental se limitan) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 560 Td (a archivos y carpetas.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (Las tareas pueden cifrar con AES-256 los ZIP que generan, también cuando empaquetan la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 532 Td (salida de una base de datos.) Tj ET
+0.00 0.47 0.83 rg 51 520 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 518 Td (En copias manuales de bases, el control de AES no está disponible.) Tj ET
+0.91 0.95 0.99 rg 48 465 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 472 Td (Destinos: principal y adicionales) Tj ET
+0.00 0.47 0.83 rg 51 444 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 442 Td (Elige un destino principal entre disco local, OneDrive y Google Drive.) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (Si quieres otra copia en paralelo, marca uno o ambos destinos adicionales que no sean el) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 414 Td (principal; para el destino local adicional, indica también una carpeta.) Tj ET
+0.00 0.47 0.83 rg 51 402 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 400 Td (YBackup crea primero el archivo de copia y después lo copia o sube a cada destino) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 386 Td (seleccionado.) Tj ET
+0.00 0.47 0.83 rg 51 374 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 372 Td (Comprueba el resultado de cada proveedor en el mensaje final y en Registro de actividad: un) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 358 Td (fallo en un destino adicional puede dejar creada la copia principal y otras entregas,) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 344 Td (aunque la distribución completa se indique como fallida.) Tj ET
+0.00 0.47 0.83 rg 51 332 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 330 Td (Las rutas adicionales de nube se configuran en Destinos.) Tj ET
+0.91 0.95 0.99 rg 48 277 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 284 Td (Disco local e identificación de unidad) Tj ET
+0.00 0.47 0.83 rg 51 256 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 254 Td (El destino local guarda en la carpeta seleccionada.) Tj ET
+0.00 0.47 0.83 rg 51 242 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 240 Td (Si la ruta depende de una unidad extraíble, Identificar unidad puede usar la ruta guardada,) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 226 Td (un archivo oculto de control en la raíz o el nombre de volumen de la unidad.) Tj ET
+0.00 0.47 0.83 rg 51 214 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 212 Td (El archivo de control requiere permiso para escribir en la raíz; el nombre de volumen debe) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 198 Td (existir y ser único.) Tj ET
+0.00 0.47 0.83 rg 51 186 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 184 Td (Si la unidad cambia de letra, vuelve a conectar el disco y revisa la ruta o el método de) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 170 Td (identificación.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 3 de 11) Tj ET
+
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 12 0 R >>
+endobj
+12 0 obj
+<< /Length 3048 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (OneDrive y Google Drive) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (Las copias de nube se envían directamente a la API del proveedor mediante OAuth; no) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (dependen de que el cliente de sincronización mantenga una carpeta local.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (Autoriza cada cuenta desde Destinos y define allí la ruta remota.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (YBackup crea las carpetas que falten.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (Para guardar una copia en un segundo proveedor, selecciónalo también como destino) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 560 Td (adicional.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (La autorización se protege para el usuario actual de Windows, así que cada cuenta de) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 532 Td (Windows que use la aplicación debe autorizar sus propios proveedores.) Tj ET
+0.91 0.95 0.99 rg 48 479 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 486 Td (Configurar OneDrive OAuth) Tj ET
+0.00 0.47 0.83 rg 51 458 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 456 Td (1\) Entra en entra.microsoft.com con la cuenta propietaria de la aplicación.) Tj ET
+0.00 0.47 0.83 rg 51 444 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 442 Td (2\) Ve a Identidad > Aplicaciones > Registros de aplicaciones y crea el registro de YBackup.) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (3\) Permite cuentas organizativas y personales de Microsoft.) Tj ET
+0.00 0.47 0.83 rg 51 416 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 414 Td (4\) En Autenticación agrega la plataforma Aplicaciones móviles y de escritorio y el URI) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 400 Td (http://localhost; YBackup usa PKCE, por lo que no necesita un secreto de cliente.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (5\) En Permisos de API agrega Microsoft Graph: Files.ReadWrite, User.Read y offline_access) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 372 Td (como permisos delegados.) Tj ET
+0.00 0.47 0.83 rg 51 360 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 358 Td (6\) Copia el Id.) Tj ET
+0.00 0.47 0.83 rg 51 346 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 344 Td (de aplicación \(cliente\) en Destinos > OneDrive > Client ID.) Tj ET
+0.00 0.47 0.83 rg 51 332 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 330 Td (7\) Pulsa Autorizar cuenta, inicia sesión y acepta el consentimiento.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 4 de 11) Tj ET
+
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 14 0 R >>
+endobj
+14 0 obj
+<< /Length 3146 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Problemas de OneDrive) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (401 Unauthorized: la sesión caducó o se revocó; desconecta y vuelve a autorizar en) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (Destinos.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (403 Forbidden: revisa el Client ID, los permisos delegados, el consentimiento del) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 588 Td (administrador y las políticas de la organización.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (AADSTS700016 o invalid client: confirma que el Id.) Tj ET
+0.00 0.47 0.83 rg 51 562 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 560 Td (de aplicación sea correcto y que el registro esté habilitado.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (AADSTS50011 o URI de retorno: agrega Aplicaciones móviles y de escritorio con) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 532 Td (http://localhost; no configures una aplicación Web.) Tj ET
+0.00 0.47 0.83 rg 51 520 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 518 Td (429 Too Many Requests: espera y reintenta.) Tj ET
+0.00 0.47 0.83 rg 51 506 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 504 Td (Consulta el evento correspondiente en Registro de actividad.) Tj ET
+0.91 0.95 0.99 rg 48 451 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 458 Td (Configurar Google Drive OAuth) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (1\) Abre console.cloud.google.com y crea o selecciona el proyecto de YBackup.) Tj ET
+0.00 0.47 0.83 rg 51 416 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 414 Td (2\) En APIs y servicios > Biblioteca, habilita Google Drive API.) Tj ET
+0.00 0.47 0.83 rg 51 402 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 400 Td (3\) Configura Google Auth Platform y añade un correo de soporte.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (4\) En Audiencia, elige Externo para cuentas personales; si la aplicación está en modo) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 372 Td (Pruebas, añade tu cuenta como usuario de prueba.) Tj ET
+0.00 0.47 0.83 rg 51 360 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 358 Td (5\) En Clientes crea un cliente OAuth de tipo Aplicación de escritorio.) Tj ET
+0.00 0.47 0.83 rg 51 346 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 344 Td (6\) Copia el Client ID y el secreto de cliente de escritorio en Destinos > Google Drive;) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 330 Td (YBackup los guarda protegidos y usa PKCE.) Tj ET
+0.00 0.47 0.83 rg 51 318 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 316 Td (7\) Pulsa Autorizar cuenta, inicia sesión y acepta el consentimiento.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 5 de 11) Tj ET
+
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 16 0 R >>
+endobj
+16 0 obj
+<< /Length 2850 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Problemas de Google Drive) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (403 SERVICE_DISABLED o accessNotConfigured: habilita Drive API en el mismo proyecto del) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (Client ID, espera unos minutos y reintenta.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (401 o Invalid Credentials: comprueba que el Client ID y el secreto sean del cliente OAuth) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 588 Td (de escritorio y vuelve a autorizar.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (Acceso bloqueado: revisa Audiencia y agrega la cuenta como usuario de prueba si la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 560 Td (aplicación sigue en modo Pruebas.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (403 de permisos: confirma que autorizaste la cuenta correcta y que no revocaste el acceso.) Tj ET
+0.00 0.47 0.83 rg 51 534 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 532 Td (429 o userRateLimitExceeded: espera y revisa las cuotas del proyecto.) Tj ET
+0.00 0.47 0.83 rg 51 520 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 518 Td (No compartas tokens ni secretos.) Tj ET
+0.91 0.95 0.99 rg 48 465 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 472 Td (Tareas: ejecutar ahora o programar) Tj ET
+0.00 0.47 0.83 rg 51 444 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 442 Td (Configurar una tarea guarda una definición independiente con sus orígenes, formato,) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 428 Td (destino, retención y scripts.) Tj ET
+0.00 0.47 0.83 rg 51 416 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 414 Td (Ejecutar ahora en la fila ejecuta esa definición una vez aunque Programar automáticamente) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 400 Td (esté desactivado.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (Al activar la programación, puedes elegir todos los días, cada semana con los días marcados) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 372 Td (o cada mes, además de la hora de inicio.) Tj ET
+0.00 0.47 0.83 rg 51 360 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 358 Td (Al desactivarla, la tarea permanece guardada y solo se ejecuta manualmente.) Tj ET
+0.00 0.47 0.83 rg 51 346 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 344 Td (Cada usuario debe crear y programar sus tareas desde su propia sesión de Windows.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 6 de 11) Tj ET
+
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 3368 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Acciones de tarea, estado e historial) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (La fila muestra el estado, el origen, los destinos y el resultado de la última ejecución.) Tj ET
+0.00 0.47 0.83 rg 51 618 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 616 Td (Los botones de icono tienen tooltips para ejecutar ahora, editar, duplicar, pausar o) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 602 Td (programar, reparar la programación de Windows y eliminar.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (Duplicar crea otra tarea con la misma configuración y horario; si queda programada, Windows) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 574 Td (vuelve a pedir la contraseña de esa cuenta.) Tj ET
+0.00 0.47 0.83 rg 51 562 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 560 Td (Historial abre las ejecuciones de esa tarea; selecciona registros con sus casillas y usa) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 546 Td (Borrar seleccionados o Borrar todos.) Tj ET
+0.00 0.47 0.83 rg 51 534 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 532 Td (Al ejecutar desde YBackup, se muestran el inicio, el tiempo transcurrido y el progreso, y) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 518 Td (se bloquea otra ejecución simultánea de esa misma tarea.) Tj ET
+0.00 0.47 0.83 rg 51 506 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 504 Td (Una tarea que siga guardada pero haya desaparecido del Programador de tareas aparece con) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 490 Td (error y permite volver a registrarla.) Tj ET
+0.91 0.95 0.99 rg 48 437 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 444 Td (Importar y exportar tareas) Tj ET
+0.00 0.47 0.83 rg 51 416 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 414 Td (Selecciona una o varias filas y pulsa Exportar seleccionadas para crear un archivo) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 400 Td (.ybtasks.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (Importar tareas acepta ese formato y comprueba su estructura y tamaño antes de guardarlo.) Tj ET
+0.00 0.47 0.83 rg 51 374 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 372 Td (La exportación omite contraseñas ZIP, credenciales de conexión de bases de datos y la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 358 Td (contraseña de Windows.) Tj ET
+0.00 0.47 0.83 rg 51 346 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 344 Td (Al importar, YBackup crea identificadores nuevos y deja las tareas en modo manual, sin) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 330 Td (registrarlas en Windows.) Tj ET
+0.00 0.47 0.83 rg 51 318 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 316 Td (Revisa orígenes, rutas, conexiones y contraseñas ZIP, y activa la programación solo cuando) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 302 Td (la configuración esté completa.) Tj ET
+0.00 0.47 0.83 rg 51 290 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 288 Td (Se admiten archivos de hasta 2 MB y entre 1 y 200 tareas por importación.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 7 de 11) Tj ET
+
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 20 0 R >>
+endobj
+20 0 obj
+<< /Length 4298 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Scripts antes y después) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (Las tareas admiten rutas a scripts PowerShell, CMD y BAT con extensiones .ps1, .cmd y .bat,) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (además de parámetros opcionales.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (No se admiten ejecutables .exe o .com desde estos campos.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (Si un argumento contiene espacios, enciérralo entre comillas.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (El script previo se ejecuta antes de preparar la copia y el posterior después del intento) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 560 Td (de copia; sus resultados quedan en la actividad de la tarea.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (YBackup añade a PowerShell el parámetro -YBackupDestination con la ruta del destino) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 532 Td (principal; el script PowerShell debe declararlo si va a usarlo.) Tj ET
+0.00 0.47 0.83 rg 51 520 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 518 Td (En CMD o BAT no uses los caracteres %, !, comillas ni saltos de línea en los parámetros.) Tj ET
+0.00 0.47 0.83 rg 51 506 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 504 Td (Un script puede devolver error; revisa el registro antes de volver a activar la tarea.) Tj ET
+0.91 0.95 0.99 rg 48 451 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 458 Td (Retención) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (Copias a conservar define cuántas versiones de esa tarea se mantienen.) Tj ET
+0.00 0.47 0.83 rg 51 416 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 414 Td (Cuando se crea una nueva copia, YBackup aplica la retención al destino local y sincroniza) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 400 Td (los archivos retenidos en los destinos cloud.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (En una cadena diferencial, se conserva la completa que todavía necesitan las diferenciales) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 372 Td (disponibles.) Tj ET
+0.00 0.47 0.83 rg 51 360 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 358 Td (Si una copia adicional falla, comprueba los eventos de distribución y retención por) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 344 Td (separado.) Tj ET
+0.91 0.95 0.99 rg 48 291 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 298 Td (Restaurar archivos o bases de datos) Tj ET
+0.00 0.47 0.83 rg 51 270 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 268 Td (Selecciona una copia local o busca copias en OneDrive o Google Drive conectados.) Tj ET
+0.00 0.47 0.83 rg 51 256 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 254 Td (Indica el destino de restauración y, para un ZIP cifrado, introduce su contraseña.) Tj ET
+0.00 0.47 0.83 rg 51 242 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 240 Td (En ZIP puedes elegir elementos concretos; usa una carpeta vacía si no quieres mezclar) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 226 Td (archivos con contenido existente.) Tj ET
+0.00 0.47 0.83 rg 51 214 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 212 Td (Para una diferencial, conserva y selecciona su completa base.) Tj ET
+0.00 0.47 0.83 rg 51 200 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 198 Td (Para una incremental, conserva la completa y todas las piezas posteriores requeridas, en) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 184 Td (orden.) Tj ET
+0.00 0.47 0.83 rg 51 172 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 170 Td (Las copias de SQL Server y MySQL se restauran mediante su motor: confirma el servidor y la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 156 Td (base de destino antes de iniciar, porque una restauración puede reemplazar datos) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 142 Td (existentes.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 8 de 11) Tj ET
+
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 22 0 R >>
+endobj
+22 0 obj
+<< /Length 3634 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Registro de actividad y detalles) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (Registro de actividad conserva los eventos recientes, avisos de progreso y errores, y) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (permite filtrar por fechas, exportar, enviar por correo o borrar el registro.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (Para evitar listas enormes, no muestra una fila por cada archivo procesado.) Tj ET
+0.00 0.47 0.83 rg 51 590 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 588 Td (Usa Más información en un evento de copia para abrir los detalles de esa ejecución; se) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 574 Td (cargan bajo demanda en bloques de 250 entradas y pueden contener muchas líneas si el origen) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 560 Td (tiene millones de archivos.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (El historial de cada tarea se consulta por separado desde su botón Historial.) Tj ET
+0.91 0.95 0.99 rg 48 493 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 500 Td (Bases de datos: requisitos) Tj ET
+0.00 0.47 0.83 rg 51 472 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 470 Td (SQL Server requiere permisos BACKUP DATABASE y RESTORE DATABASE.) Tj ET
+0.00 0.47 0.83 rg 51 458 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 456 Td (Para copias a la nube, SQL Server crea primero el .bak en una carpeta temporal UNC; el) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 442 Td (servicio SQL debe poder escribir allí y la cuenta de la tarea debe poder leerla.) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (MySQL usa mysqldump para exportar y mysql para restaurar; instala ambas herramientas o) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 414 Td (configura sus rutas.) Tj ET
+0.00 0.47 0.83 rg 51 402 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 400 Td (La copia de base de datos es nativa y no utiliza cifrado ZIP.) Tj ET
+0.00 0.47 0.83 rg 51 388 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 386 Td (Comprueba permisos del servidor y destino antes de hacer una copia grande.) Tj ET
+0.91 0.95 0.99 rg 48 333 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 340 Td (Ajustes, zoom y ventana) Tj ET
+0.00 0.47 0.83 rg 51 312 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 310 Td (En Ajustes puedes cambiar tema claro u oscuro y color de énfasis, modificar el zoom entre) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 296 Td (90 % y 125 % en pasos de 5 % y decidir si se confirma antes de borrar tareas programadas o) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 282 Td (el historial.) Tj ET
+0.00 0.47 0.83 rg 51 270 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 268 Td (Ctrl+Alt+R restablece el zoom al 100 % desde cualquier pantalla.) Tj ET
+0.00 0.47 0.83 rg 51 256 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 254 Td (Restablecer tamaño y posición devuelve la ventana a su tamaño inicial y la centra;) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 240 Td (normalmente YBackup recuerda el tamaño y la posición con que se cerró.) Tj ET
+0.00 0.47 0.83 rg 51 228 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 226 Td (El color de énfasis se aplica a controles seleccionados y elementos destacados.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 9 de 11) Tj ET
+
+endstream
+endobj
+23 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 24 0 R >>
+endobj
+24 0 obj
+<< /Length 3320 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Correo de notificación) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (Configura servidor SMTP, puerto, tipo de seguridad, remitente, usuario y contraseña en) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (Ajustes; usa el botón de prueba antes de activar el envío.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (En una tarea, activa Enviar resumen por correo al finalizar e indica uno o varios) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 588 Td (destinatarios separados por coma o punto y coma.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (La contraseña SMTP guardada se protege para la cuenta actual de Windows.) Tj ET
+0.00 0.47 0.83 rg 51 562 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 560 Td (Si falla el envío, revisa servidor, puerto, STARTTLS o SSL/TLS, credenciales y permisos del) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 546 Td (proveedor.) Tj ET
+0.91 0.95 0.99 rg 48 493 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 500 Td (Programador de tareas de Windows) Tj ET
+0.00 0.47 0.83 rg 51 472 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 470 Td (Windows ejecuta las tareas automáticas con la cuenta que las creó.) Tj ET
+0.00 0.47 0.83 rg 51 458 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 456 Td (Para permitir la ejecución aunque cierres sesión, el Programador de tareas guarda la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 442 Td (credencial de Windows; YBackup no la conserva.) Tj ET
+0.00 0.47 0.83 rg 51 430 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 428 Td (YBackup.TaskRunner.exe debe permanecer junto a YBackup.exe en la carpeta de distribución) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 414 Td (para las ejecuciones en segundo plano.) Tj ET
+0.00 0.47 0.83 rg 51 402 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 400 Td (Si la aplicación informa que la tarea no está registrada, usa la acción Reparar) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 386 Td (programación.) Tj ET
+0.00 0.47 0.83 rg 51 374 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 372 Td (Comprueba permisos de orígenes, discos de red y nube para esa cuenta.) Tj ET
+0.91 0.95 0.99 rg 48 319 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 326 Td (Ayuda, impresión y PDF) Tj ET
+0.00 0.47 0.83 rg 51 298 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 296 Td (La ayuda en pantalla, la vista de impresión y el PDF se generan a partir de las mismas) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 282 Td (secciones.) Tj ET
+0.00 0.47 0.83 rg 51 270 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 268 Td (Usa Guardar como PDF para elegir dónde guardar una guía actualizada o Imprimir para abrir) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 254 Td (la vista previa y seleccionar una impresora.) Tj ET
+0.00 0.47 0.83 rg 51 242 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 240 Td (Las guías OAuth de OneDrive y Google Drive se abren desde sus botones de ayuda en Destinos.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 10 de 11) Tj ET
+
+endstream
+endobj
+25 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 26 0 R >>
+endobj
+26 0 obj
+<< /Length 2030 >>
+stream
+0.10 0.16 0.23 rg
+BT /F2 22 Tf 48 728 Td (YBackup) Tj ET
+0.34 0.40 0.48 rg
+BT /F1 9 Tf 48 707 Td (GUIA DE USO  |  PROTECCION DE DATOS) Tj ET
+0.00 0.47 0.83 RG 2 w 48 690 m 564 690 l S
+0.91 0.95 0.99 rg 48 653 516 24 re f
+0.00 0.42 0.76 rg
+BT /F2 11 Tf 58 660 Td (Errores frecuentes y seguridad) Tj ET
+0.00 0.47 0.83 rg 51 632 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 630 Td (Acceso denegado o archivo en uso: revisa permisos y cierra aplicaciones que bloqueen el) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 616 Td (origen.) Tj ET
+0.00 0.47 0.83 rg 51 604 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 602 Td (Ruta no disponible: comprueba que el disco o la carpeta UNC exista y sea accesible para la) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 588 Td (cuenta que ejecuta la copia.) Tj ET
+0.00 0.47 0.83 rg 51 576 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 574 Td (Espacio insuficiente: libera espacio o elige otro destino.) Tj ET
+0.00 0.47 0.83 rg 51 562 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 560 Td (ZIP no abre: revisa la contraseña y usa un extractor compatible con ZIP AES-256.) Tj ET
+0.00 0.47 0.83 rg 51 548 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 546 Td (Cadena incompleta: recupera la completa y todas las copias posteriores necesarias, o) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 532 Td (comienza una nueva completa.) Tj ET
+0.00 0.47 0.83 rg 51 520 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 518 Td (Tarea no ejecutada: comprueba su estado en Windows, la cuenta, la contraseña registrada y) Tj ET
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 66 504 Td (los permisos.) Tj ET
+0.00 0.47 0.83 rg 51 492 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 490 Td (Consulta el evento de error para conocer el motivo concreto.) Tj ET
+0.00 0.47 0.83 rg 51 478 4 4 re f
+0.16 0.20 0.25 rg
+BT /F1 9 Tf 60 476 Td (No compartas contraseñas, credenciales de bases de datos, secretos OAuth ni tokens.) Tj ET
+0.82 0.85 0.89 RG 0.7 w 48 48 m 564 48 l S
+0.34 0.40 0.48 rg
+BT /F1 8 Tf 48 34 Td (YBackup  |  Guia de ayuda) Tj ET
+BT /F1 8 Tf 520 34 Td (Pagina 11 de 11) Tj ET
+
+endstream
+endobj
+xref
+0 27
+0000000000 65535 f 
+0000000015 00000 n 
+0000000064 00000 n 
+0000000190 00000 n 
+0000000287 00000 n 
+0000000389 00000 n 
+0000000525 00000 n 
+0000003319 00000 n 
+0000003455 00000 n 
+0000006640 00000 n 
+0000006777 00000 n 
+0000010898 00000 n 
+0000011036 00000 n 
+0000014137 00000 n 
+0000014275 00000 n 
+0000017474 00000 n 
+0000017612 00000 n 
+0000020515 00000 n 
+0000020653 00000 n 
+0000024074 00000 n 
+0000024212 00000 n 
+0000028563 00000 n 
+0000028701 00000 n 
+0000032388 00000 n 
+0000032526 00000 n 
+0000035899 00000 n 
+0000036037 00000 n 
+trailer
+<< /Size 27 /Root 1 0 R >>
+startxref
+38120
+%%EOF

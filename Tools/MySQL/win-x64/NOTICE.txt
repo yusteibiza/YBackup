@@ -1,0 +1,5 @@
+YBackup incluye los clientes de MySQL Community 9.5.0 para Windows x64: mysql.exe, mysqldump.exe, libcrypto-3-x64.dll y libssl-3-x64.dll. Se incluyen sin modificar para conectarse a servidores remotos MySQL y MariaDB compatibles.
+
+MySQL Community se distribuye bajo GPLv2 con permisos adicionales. Consulta LICENSE para los términos completos. El código fuente correspondiente está disponible en https://dev.mysql.com/downloads/mysql/ . Las bibliotecas OpenSSL y Microsoft Visual C++ se rigen además por sus avisos respectivos; consulta LICENSE y Microsoft-VC-Redistributable-Notice.txt.
+
+No se incluye ni instala un servidor MySQL/MariaDB.
