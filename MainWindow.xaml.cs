@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.Web.WebView2.Core;
 using Windows.Graphics;
 using WinRT.Interop;
 using System.Globalization;
@@ -963,31 +964,22 @@ public sealed partial class MainWindow : Window
                 VerticalAlignment = VerticalAlignment.Stretch
             };
             var renderWindow = new Window { Title = "Generando PDF de la ayuda — YBackup", Content = browser };
-            var renderAppWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(WindowNative.GetWindowHandle(renderWindow)));
-            renderAppWindow.Resize(new SizeInt32(1120, 860));
-            renderWindow.Activate();
+            PositionHelpWindow(renderWindow.AppWindow);
+            using var renderLifetime = new CancellationTokenSource();
+            renderWindow.Closed += (_, _) => renderLifetime.Cancel();
             try
             {
-                await browser.EnsureCoreWebView2Async();
-                var navigation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                void NavigationCompleted(Microsoft.Web.WebView2.Core.CoreWebView2 sender, Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
-                {
-                    browser.CoreWebView2.NavigationCompleted -= NavigationCompleted;
-                    if (args.IsSuccess) navigation.TrySetResult();
-                    else navigation.TrySetException(new InvalidOperationException("No se pudo preparar el contenido de la ayuda para el PDF."));
-                }
-                browser.CoreWebView2.NavigationCompleted += NavigationCompleted;
-                browser.NavigateToString(BuildHelpHtml(sections));
-                await navigation.Task;
-                await Task.Delay(150);
-                var printSettings = browser.CoreWebView2.Environment.CreatePrintSettings();
+                renderWindow.Activate();
+                var core = await LoadHelpBrowserAsync(browser, sections, renderLifetime.Token);
+                var printSettings = core.Environment.CreatePrintSettings();
                 printSettings.ShouldPrintBackgrounds = true;
-                var saved = await browser.CoreWebView2.PrintToPdfAsync(file.Path, printSettings);
+                var saved = await core.PrintToPdfAsync(file.Path, printSettings);
                 if (!saved) throw new IOException("WebView2 no pudo crear el archivo PDF.");
             }
+            catch (OperationCanceledException) when (renderLifetime.IsCancellationRequested) { return; }
             finally
             {
-                renderWindow.Close();
+                if (!renderLifetime.IsCancellationRequested) renderWindow.Close();
             }
             try { await ShowDialog("Ayuda guardada", $"Se guardó el PDF en:\n{file.Path}"); }
             catch (Exception dialogError) { ActivityLog.Add($"PDF guardado en {file.Path}, pero no se pudo mostrar la confirmación: {dialogError.Message}", "Información", "Ayuda"); }
@@ -1004,6 +996,8 @@ public sealed partial class MainWindow : Window
 
     private async Task PrintHelpAsync(IReadOnlyList<(string Title, string Body)> sections)
     {
+        Window? openPreview = null;
+        using var previewLifetime = new CancellationTokenSource();
         try
         {
             var browser = new WebView2 { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch };
@@ -1020,8 +1014,9 @@ public sealed partial class MainWindow : Window
             layout.Children.Add(toolbar);
             Grid.SetRow(browser, 1); layout.Children.Add(browser);
             var previewWindow = new Window { Title = LocalizationService.Translate("Vista previa de la ayuda") + " — YBackup", Content = layout };
-            var previewAppWindow = AppWindow.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(WindowNative.GetWindowHandle(previewWindow)));
-            previewAppWindow.Resize(new SizeInt32(1120, 860));
+            openPreview = previewWindow;
+            var previewAppWindow = previewWindow.AppWindow;
+            PositionHelpWindow(previewAppWindow);
             if (AppWindowTitleBar.IsCustomizationSupported())
             {
                 var dark = ActiveTheme == ElementTheme.Dark;
@@ -1044,15 +1039,22 @@ public sealed partial class MainWindow : Window
                 titleBar.ButtonInactiveForegroundColor = titleBar.InactiveForegroundColor;
             }
             var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            previewWindow.Closed += (_, _) => closed.TrySetResult();
+            previewWindow.Closed += (_, _) =>
+            {
+                openPreview = null;
+                previewLifetime.Cancel();
+                closed.TrySetResult();
+            };
             closeButton.Click += (_, _) => previewWindow.Close();
+            previewWindow.Activate();
+            var core = await LoadHelpBrowserAsync(browser, sections, previewLifetime.Token);
             printButton.Click += (_, _) =>
             {
                 printButton.IsEnabled = false;
                 try
                 {
                     previewWindow.Activate();
-                    browser.CoreWebView2.ShowPrintUI(Microsoft.Web.WebView2.Core.CoreWebView2PrintDialogKind.Browser);
+                    core.ShowPrintUI(CoreWebView2PrintDialogKind.Browser);
                     ActivityLog.Add("Se abrió el selector de impresoras para la ayuda.", "Información", "Ayuda");
                 }
                 catch (Exception ex)
@@ -1073,14 +1075,14 @@ public sealed partial class MainWindow : Window
                 directPrintButton.IsEnabled = false;
                 try
                 {
-                    var status = await browser.CoreWebView2.PrintAsync(null);
-                    if (status == Microsoft.Web.WebView2.Core.CoreWebView2PrintStatus.Succeeded)
+                    var status = await core.PrintAsync(null);
+                    if (status == CoreWebView2PrintStatus.Succeeded)
                     {
                         ActivityLog.Add("La ayuda se envió a la impresora predeterminada.", "Información", "Ayuda");
                     }
                     else
                     {
-                        var message = status == Microsoft.Web.WebView2.Core.CoreWebView2PrintStatus.PrinterUnavailable
+                        var message = status == CoreWebView2PrintStatus.PrinterUnavailable
                             ? "Windows no tiene una impresora predeterminada disponible. Configúrala en Ajustes > Bluetooth y dispositivos > Impresoras y escáneres."
                             : $"La impresión no se completó. Estado: {status}.";
                         ActivityLog.Add(message, "Error", "Ayuda");
@@ -1098,27 +1100,58 @@ public sealed partial class MainWindow : Window
                     directPrintButton.IsEnabled = true;
                 }
             };
-            previewWindow.Activate();
-
-            await browser.EnsureCoreWebView2Async();
-            var navigation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            void NavigationCompleted(Microsoft.Web.WebView2.Core.CoreWebView2 sender, Microsoft.Web.WebView2.Core.CoreWebView2NavigationCompletedEventArgs args)
-            {
-                browser.CoreWebView2.NavigationCompleted -= NavigationCompleted;
-                if (args.IsSuccess) navigation.TrySetResult();
-                else navigation.TrySetException(new InvalidOperationException("No se pudo preparar la vista de impresión."));
-            }
-            browser.CoreWebView2.NavigationCompleted += NavigationCompleted;
-            browser.NavigateToString(BuildHelpHtml(sections));
-            await navigation.Task;
             printButton.IsEnabled = true;
             directPrintButton.IsEnabled = true;
             await closed.Task;
         }
+        catch (OperationCanceledException) when (previewLifetime.IsCancellationRequested) { }
         catch (Exception ex)
         {
+            openPreview?.Close();
             ActivityLog.Add($"No se pudo imprimir la ayuda: {ex}", "Error", "Ayuda");
             await ShowDialog("No se pudo imprimir la ayuda", ex.Message);
+        }
+    }
+
+    private void PositionHelpWindow(AppWindow window)
+    {
+        var display = DisplayArea.GetFromWindowId(_appWindow.Id, DisplayAreaFallback.Nearest);
+        var area = display.WorkArea;
+        var width = Math.Min(1120, area.Width);
+        var height = Math.Min(860, area.Height);
+        window.MoveAndResize(new RectInt32(area.X + (area.Width - width) / 2, area.Y + (area.Height - height) / 2, width, height), display);
+    }
+
+    private static async Task<CoreWebView2> LoadHelpBrowserAsync(WebView2 browser,
+        IReadOnlyList<(string Title, string Body)> sections, CancellationToken cancellationToken)
+    {
+        var timeout = TimeSpan.FromSeconds(30);
+        // The default profile can be next to YBackup.exe, where an installation
+        // in Program Files cannot write for a standard user.
+        var profile = Path.Combine(AppDataPaths.RootDirectory, "HelpWebView2");
+        Directory.CreateDirectory(profile);
+        var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, profile, null)
+            .AsTask().WaitAsync(timeout, cancellationToken);
+        await browser.EnsureCoreWebView2Async(environment).AsTask().WaitAsync(timeout, cancellationToken);
+        var core = browser.CoreWebView2 ?? throw new InvalidOperationException("No se pudo iniciar WebView2 para mostrar la ayuda.");
+
+        var navigation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void NavigationCompleted(CoreWebView2 sender, CoreWebView2NavigationCompletedEventArgs args)
+        {
+            if (args.IsSuccess) navigation.TrySetResult();
+            else navigation.TrySetException(new InvalidOperationException($"No se pudo cargar la ayuda en WebView2 ({args.WebErrorStatus})."));
+        }
+
+        core.NavigationCompleted += NavigationCompleted;
+        try
+        {
+            core.NavigateToString(BuildHelpHtml(sections));
+            await navigation.Task.WaitAsync(timeout, cancellationToken);
+            return core;
+        }
+        finally
+        {
+            core.NavigationCompleted -= NavigationCompleted;
         }
     }
 

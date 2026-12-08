@@ -196,6 +196,8 @@ public static class LocalizationService
             if (string.Equals(translation, value, StringComparison.Ordinal)) return source;
         foreach (var (source, translations) in Translations)
             if (translations.Contains(value, StringComparer.Ordinal)) return source;
+        // A complete source label takes precedence over translated fragments inside it.
+        if (Translations.ContainsKey(value) || CatalanTranslations.ContainsKey(value)) return value;
         foreach (var (source, translations) in DynamicFragments.OrderByDescending(item => item.Source.Length))
             foreach (var translated in translations)
                 if (!string.IsNullOrEmpty(translated) && translated != source)
