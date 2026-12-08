@@ -22,6 +22,10 @@ if (-not $IsccPath) {
     }
 }
 $IsccPath = (Resolve-Path -LiteralPath $IsccPath).Path
+$launcherCompiler = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+if (-not (Test-Path -LiteralPath $launcherCompiler -PathType Leaf)) {
+    throw 'No se encontró el compilador de .NET Framework para el selector de idioma.'
+}
 
 [void](New-Item -ItemType Directory -Force -Path $installerDirectory)
 $artifacts = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot 'artifacts')).Path
@@ -29,6 +33,7 @@ $staging = Join-Path $artifacts ('.installer-stage-' + [Guid]::NewGuid().ToStrin
 [void](New-Item -ItemType Directory -Path $staging)
 $payload = Join-Path $staging 'payload'
 $stagedInstaller = Join-Path $staging $installerName
+$innerInstaller = Join-Path $staging 'YBackup-Install.exe'
 
 try {
     & (Join-Path $PSScriptRoot 'Build.ps1') -Configuration Release -Platform x64 `
@@ -59,8 +64,19 @@ try {
     $version = [Reflection.AssemblyName]::GetAssemblyName((Join-Path $payload 'YBackup.dll')).Version.ToString(3)
     & $IsccPath '/Qp' "/O$staging" "/DPayloadDir=$payload" "/DProductVersion=$version" `
         (Join-Path $PSScriptRoot 'Installer\YBackup.iss')
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagedInstaller -PathType Leaf)) {
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $innerInstaller -PathType Leaf)) {
         throw "Inno Setup no generó el instalador (código $LASTEXITCODE)."
+    }
+
+    $launcherVersion = Join-Path $staging 'InstallerVersion.cs'
+    Set-Content -LiteralPath $launcherVersion -Value "[assembly: System.Reflection.AssemblyVersion(`"$version`")]"
+    & $launcherCompiler '/nologo' '/target:winexe' '/platform:anycpu' '/optimize+' '/codepage:65001' `
+        '/reference:System.Windows.Forms.dll' '/reference:System.Drawing.dll' `
+        "/win32manifest:$(Join-Path $PSScriptRoot 'app.manifest')" "/win32icon:$(Join-Path $PSScriptRoot 'Assets\YBackup.ico')" `
+        "/resource:$innerInstaller,YBackup-Install.exe" "/out:$stagedInstaller" `
+        (Join-Path $PSScriptRoot 'Installer\LanguageLauncher.cs') $launcherVersion
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagedInstaller -PathType Leaf)) {
+        throw "No se pudo compilar el selector de idioma (código $LASTEXITCODE)."
     }
 
     Move-Item -LiteralPath $stagedInstaller -Destination $output -Force

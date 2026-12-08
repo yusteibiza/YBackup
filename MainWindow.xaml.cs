@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Media;
 using Windows.Graphics;
 using WinRT.Interop;
 using System.Globalization;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Diagnostics;
@@ -815,6 +816,77 @@ public sealed partial class MainWindow : Window
     private void Destinations_Click(object sender, RoutedEventArgs e) => ShowPage("Destinos");
     private void Settings_Click(object sender, RoutedEventArgs e) => ShowPage("Ajustes");
     private async void Help_Click(object sender, RoutedEventArgs e) => await ShowGeneralHelpAsync();
+
+    private async void About_Click(object sender, RoutedEventArgs e)
+    {
+        var application = typeof(MainWindow).Assembly;
+        var version = application.GetName().Version;
+        var releaseVersion = application.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? version?.ToString(3);
+        var build = application.GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version;
+        var configuration = application.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration;
+
+        var identity = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 16,
+            Children =
+            {
+                new Image
+                {
+                    Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri("ms-appx:///Assets/Square150x150Logo.png")),
+                    Width = 60,
+                    Height = 60
+                },
+                new StackPanel
+                {
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Spacing = 3,
+                    Children =
+                    {
+                        PageFactory.Text("YBackup", 24, true),
+                        PageFactory.Text("Copias de seguridad para Windows", 12, false, "TextSecondaryBrush")
+                    }
+                }
+            }
+        };
+        var details = new Grid
+        {
+            ColumnSpacing = 18,
+            RowSpacing = 10,
+            ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }
+        };
+        (string Label, string Value)[] rows =
+        [
+            ("Versión", releaseVersion ?? "—"),
+            ("Compilación", string.IsNullOrEmpty(configuration) ? build ?? "—" : $"{build} · {configuration}"),
+            ("Plataforma", $"Windows · WinUI 3 · {RuntimeInformation.ProcessArchitecture}"),
+            ("Entorno de ejecución", RuntimeInformation.FrameworkDescription)
+        ];
+        foreach (var (label, value) in rows)
+        {
+            var row = details.RowDefinitions.Count;
+            details.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var caption = PageFactory.Text(label, 12, false, "TextSecondaryBrush");
+            Grid.SetRow(caption, row);
+            details.Children.Add(caption);
+            var field = PageFactory.Text(value, 12);
+            Grid.SetRow(field, row);
+            Grid.SetColumn(field, 1);
+            details.Children.Add(field);
+        }
+
+        var dialog = new ContentDialog
+        {
+            Title = "Acerca de YBackup",
+            Content = new StackPanel { Spacing = 18, Children = { identity, PageFactory.Card(details, new Thickness(14)) } },
+            CloseButtonText = "Cerrar",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = ActiveTheme,
+            XamlRoot = AppRoot.XamlRoot
+        };
+        await dialog.PrepareForLanguage().ShowAsync();
+    }
 
     internal Task ShowMailHelpAsync() => ShowGeneralHelpAsync(HelpContent.MailForLanguage(LocalizationService.Language));
 
