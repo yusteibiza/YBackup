@@ -35,7 +35,12 @@ public sealed record BackupRequest(
     IReadOnlyList<BackupDestinationTarget>? AdditionalDestinations = null,
     IReadOnlyList<DatabaseBackupSelection>? DatabaseSelections = null);
 
-public sealed record OperationResult(bool Success, string Message, string? OutputPath = null, int? FileCount = null);
+public sealed record BackupFileIssue(string Path, string Error);
+
+public sealed record OperationResult(bool Success, string Message, string? OutputPath = null, int? FileCount = null)
+{
+    public IReadOnlyList<BackupFileIssue> FileIssues { get; init; } = Array.Empty<BackupFileIssue>();
+}
 
 public sealed record ActivityEntry(DateTimeOffset Timestamp, string Level, string Operation, string Message, string? Path = null, Guid? DetailsId = null)
 {

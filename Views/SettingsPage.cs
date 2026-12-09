@@ -20,6 +20,7 @@ public sealed class SettingsPage : UserControl
     private readonly PasswordBox _smtpPassword = new() { PlaceholderText = "Contraseña SMTP" };
     private readonly TextBox _testRecipient = PageFactory.Input("Dirección para la prueba");
     private readonly TextBox _sqlStaging = PageFactory.Input("\\\\servidor\\recurso\\YBackup");
+    private readonly TextBox _mySqlDumpPath = PageFactory.Input("Ruta de mysqldump.exe o mariadb-dump.exe");
     private readonly TextBlock _smtpStatus = new() { Text = "", FontSize = 11, Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _smtpFields = new() { Spacing = 12 };
     private readonly TextBlock _oauthStatus = new() { TextWrapping = TextWrapping.Wrap };
@@ -258,16 +259,41 @@ public sealed class SettingsPage : UserControl
         root.Children.Add(PageFactory.Card(appearance));
 
         var mail = new StackPanel { Spacing = 12 };
-        mail.Children.Add(PageFactory.Section("Cuenta de correo", "Se usa para enviar el resumen cuando termina cada tarea que lo tenga activado."));
+        var mailHeader = new Grid
+        {
+            ColumnSpacing = 12,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
+                new ColumnDefinition { Width = GridLength.Auto }
+            }
+        };
+        mailHeader.Children.Add(PageFactory.Section("Cuenta de correo", "Se usa para enviar el resumen cuando termina cada tarea que lo tenga activado."));
+        var mailHelp = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE897", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 18 },
+            Style = (Style)Application.Current.Resources["SecondaryButtonStyle"],
+            Width = 40,
+            Height = 40,
+            MinWidth = 40,
+            Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(mailHelp, "Ayuda sobre la configuración del correo");
+        ToolTipService.SetToolTip(mailHelp, "Ayuda sobre la configuración del correo");
+        mailHelp.Click += async (_, _) =>
+        {
+            if (App.CurrentWindow is { } window) await window.ShowMailHelpAsync();
+        };
+        mailHelp.VerticalAlignment = VerticalAlignment.Top;
+        Grid.SetColumn(mailHelp, 1);
+        mailHeader.Children.Add(mailHelp);
+        mail.Children.Add(mailHeader);
         var oauthActions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         _connectGoogleMail = PageFactory.Secondary("Conectar con Google", async (_, _) => await ConnectMailAsync(CloudProvider.GoogleDrive));
         _connectMicrosoftMail = PageFactory.Secondary("Conectar con Microsoft", async (_, _) => await ConnectMailAsync(CloudProvider.OneDrive));
         oauthActions.Children.Add(_connectGoogleMail);
         oauthActions.Children.Add(_connectMicrosoftMail);
-        var mailHelp = PageFactory.Secondary("Ayuda", async (_, _) =>
-        {
-            if (App.CurrentWindow is { } window) await window.ShowMailHelpAsync();
-        });
         var mailConfiguration = new Button
         {
             Content = "Configurar OAuth de correo",
@@ -282,7 +308,6 @@ public sealed class SettingsPage : UserControl
         }
         mailConfiguration.Flyout = registrations;
         oauthActions.Children.Add(mailConfiguration);
-        oauthActions.Children.Add(mailHelp);
         mail.Children.Add(oauthActions);
         mail.Children.Add(PageFactory.Text("Configura el registro de correo para activar el botón del proveedor. Puedes copiar un registro de Destinos.", 11, false, "TextSecondaryBrush"));
         mail.Children.Add(_oauthStatus);
@@ -304,6 +329,9 @@ public sealed class SettingsPage : UserControl
             else if (_smtpSecurity.SelectedIndex == 0 && _smtpPort.Text == "465") _smtpPort.Text = "587";
         };
         LoadSmtpAccount();
+        _smtpServer.TextChanged += (_, _) => UpdateSmtpPasswordHint();
+        _smtpUsername.TextChanged += (_, _) => UpdateSmtpPasswordHint();
+        UpdateSmtpPasswordHint();
         _smtpPort.Width = 140;
         _smtpSecurity.Width = 210;
         _smtpPort.HorizontalAlignment = HorizontalAlignment.Left;
@@ -329,7 +357,33 @@ public sealed class SettingsPage : UserControl
         var security = new StackPanel { Spacing = 10 }; security.Children.Add(PageFactory.Section("Seguridad")); security.Children.Add(PageFactory.Text("Las contraseñas de ZIP no se guardan. Las conexiones de bases de datos y la contraseña SMTP de las tareas se protegen con DPAPI para la cuenta de Windows que las creó. Los ZIP cifrados usan AES-256.", 12, false, "TextSecondaryBrush"));
         security.Children.Add(PageFactory.Text("El correo de finalización usa la seguridad SMTP configurada. La notificación se intenta al terminar la copia y el script posterior, tanto si la copia finaliza correctamente como si falla.", 10, false, "TextSecondaryBrush"));
         root.Children.Add(PageFactory.Card(security));
-        var db = new StackPanel { Spacing = 10 }; db.Children.Add(PageFactory.Section("Bases de datos")); db.Children.Add(PageFactory.Text("SQL Server crea una copia nativa .bak. En servidores remotos, el servicio SQL debe tener acceso al destino UNC. YBackup incluye los clientes MySQL para exportar y restaurar bases de datos MySQL / MariaDB en servidores remotos; no necesitas instalar el servidor en este equipo. Si quieres usar otras herramientas, puedes indicar MYSQLDUMP_PATH y MYSQL_PATH.", 12, false, "TextSecondaryBrush")); root.Children.Add(PageFactory.Card(db));
+        var db = new StackPanel { Spacing = 10 };
+        db.Children.Add(PageFactory.Section("MySQL / MariaDB"));
+        db.Children.Add(PageFactory.Text("Configura el cliente para exportar bases de datos MySQL / MariaDB. Si la ruta no existe o está vacía, se usará el incluido con YBackup.", 12, false, "TextSecondaryBrush"));
+        _mySqlDumpPath.Text = Preferences.Get("Database.MySqlDumpPath", "");
+        var dumpPathRow = new Grid { ColumnSpacing = 8, VerticalAlignment = VerticalAlignment.Bottom, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
+        dumpPathRow.Children.Add(PageFactory.Field("CLIENTE DE EXPORTACIÓN (OPCIONAL)", _mySqlDumpPath));
+        var browseDump = PageFactory.Secondary("Examinar…", BrowseMySqlDump_Click);
+        browseDump.VerticalAlignment = VerticalAlignment.Bottom;
+        Grid.SetColumn(browseDump, 1);
+        dumpPathRow.Children.Add(browseDump);
+        db.Children.Add(dumpPathRow);
+        var dumpPathStatus = PageFactory.Text("", 11, false, "TextSecondaryBrush");
+        db.Children.Add(dumpPathStatus);
+        db.Children.Add(PageFactory.Primary("Guardar cliente MySQL", (_, _) =>
+        {
+            var value = _mySqlDumpPath.Text.Trim().Trim('"');
+            if (value.Length > 0 && !File.Exists(value))
+            {
+                dumpPathStatus.Text = "No se encuentra el archivo. Se usará el cliente incluido con YBackup hasta que indiques una ruta válida.";
+                dumpPathStatus.Foreground = PageFactory.Brush("OrangeBrush");
+                return;
+            }
+            Preferences.Set("Database.MySqlDumpPath", value.Length == 0 ? "" : Path.GetFullPath(value));
+            dumpPathStatus.Text = value.Length == 0 ? "Se usará el cliente incluido con YBackup." : "Cliente MySQL guardado.";
+            dumpPathStatus.Foreground = PageFactory.Brush("TextSecondaryBrush");
+        }));
+        root.Children.Add(PageFactory.Card(db));
         _sqlStaging.Text = Preferences.Get("Database.SqlServerStagingPath", "");
         var staging = new StackPanel { Spacing = 10 };
         staging.Children.Add(PageFactory.Section("Área temporal SQL Server para la nube", "Se usa cuando la copia final va a OneDrive o Google Drive."));
@@ -356,6 +410,15 @@ public sealed class SettingsPage : UserControl
     {
         var grid = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
         grid.Children.Add(left); Grid.SetColumn(right, 1); grid.Children.Add(right); return grid;
+    }
+
+    private async void BrowseMySqlDump_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        picker.FileTypeFilter.Add(".exe");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.CurrentWindow!));
+        var file = await picker.PickSingleFileAsync();
+        if (file is not null) _mySqlDumpPath.Text = file.Path;
     }
 
     private static Windows.UI.Color ParseSwatch(string value) => Windows.UI.Color.FromArgb(
@@ -523,7 +586,7 @@ public sealed class SettingsPage : UserControl
                 password = TaskSecretProtector.UnprotectValue(existing.ProtectedPassword);
             TaskEmailService.SaveAccount(_smtpServer.Text, port, _smtpSender.Text, _smtpUsername.Text, password, _smtpSecurity.SelectedIndex == 1 ? "SslTls" : "StartTls");
             _smtpPassword.Password = "";
-            _smtpPassword.PlaceholderText = "Guardada; deja vacío para conservarla";
+            UpdateSmtpPasswordHint();
             _smtpStatus.Text = "Cuenta SMTP guardada de forma protegida.";
             _smtpStatus.Visibility = Visibility.Visible;
             _smtpStatus.Foreground = PageFactory.Brush("GreenBrush");
@@ -539,6 +602,13 @@ public sealed class SettingsPage : UserControl
         var account = TaskEmailService.LoadAccount();
         return account is not null && string.Equals(account.Server, _smtpServer.Text.Trim(), StringComparison.OrdinalIgnoreCase) &&
             string.Equals(account.Username, _smtpUsername.Text.Trim(), StringComparison.OrdinalIgnoreCase) ? account : null;
+    }
+
+    private void UpdateSmtpPasswordHint()
+    {
+        _smtpPassword.PlaceholderText = CanReuseSmtpPassword() is not null
+            ? "Guardada; deja vacío para conservarla"
+            : "Introduce la contraseña SMTP para esta cuenta";
     }
 
     private async void TestSmtp_Click(object sender, RoutedEventArgs e)
@@ -618,6 +688,8 @@ public sealed class SettingsPage : UserControl
 
     private static string DescribeSmtpError(Exception exception) => exception switch
     {
+        System.Net.Mail.SmtpException smtp when smtp.Message.Contains("5.7.9", StringComparison.OrdinalIgnoreCase) || smtp.Message.Contains("InvalidSecondFactor", StringComparison.OrdinalIgnoreCase) => "Google exige una contraseña de aplicación para SMTP. Crea una en la seguridad de tu cuenta de Google y escríbela en Contraseña SMTP; si el campo está vacío, YBackup conserva la contraseña guardada. Detalle: " + smtp.Message,
+        System.Net.Mail.SmtpException smtp when smtp.Message.Contains("5.7.14", StringComparison.OrdinalIgnoreCase) => "Google necesita que inicies sesión en la cuenta desde el navegador antes de permitir SMTP. Completa la verificación de la cuenta y vuelve a probar. Detalle: " + smtp.Message,
         System.Net.Mail.SmtpException smtp when smtp.StatusCode == System.Net.Mail.SmtpStatusCode.GeneralFailure && (smtp.Message.Contains("rechazó la autenticación", StringComparison.OrdinalIgnoreCase) || smtp.Message.Contains("535", StringComparison.OrdinalIgnoreCase) || smtp.Message.Contains("authentication", StringComparison.OrdinalIgnoreCase) || smtp.Message.Contains("credentials", StringComparison.OrdinalIgnoreCase)) => "El servidor SMTP rechazó la autenticación. Comprueba que el usuario sea la dirección completa del buzón y que la contraseña sea la de ese buzón. Detalle: " + smtp.Message,
         System.Net.Mail.SmtpException smtp when smtp.StatusCode == System.Net.Mail.SmtpStatusCode.GeneralFailure => "No se pudo completar el envío SMTP. Comprueba servidor, puerto, cifrado y credenciales. Detalle: " + smtp.Message,
         System.Net.Mail.SmtpException smtp when (int)smtp.StatusCode is >= 500 and < 600 => "El servidor SMTP rechazó el envío. Comprueba usuario, contraseña y que el remitente esté autorizado para esa cuenta. El proveedor respondió: " + smtp.Message,

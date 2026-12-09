@@ -47,6 +47,7 @@ Para ejecutar una tarea con la sesión cerrada, prográmala desde la cuenta de W
 - Las **diferenciales** comparan los archivos con la copia completa base. Si se han eliminado archivos desde esa base, YBackup pide crear una nueva copia completa.
 - Las **incrementales** comparan con el respaldo anterior y registran las eliminaciones. La restauración necesita la copia completa y los incrementos de la cadena.
 - Las diferenciales e incrementales se aplican a archivos y carpetas y usan ZIP sin cifrado AES. Las bases de datos se respaldan como copias completas.
+- Si un archivo o carpeta no puede leerse, la copia continúa con los demás. El resultado indica los elementos omitidos y sus errores; las tareas los incluyen en el historial y en el correo de finalización. En una copia con omisiones se pospone la retención para conservar copias anteriores completas.
 - Conserva la contraseña de cada ZIP cifrado. YBackup protege las contraseñas de ZIP guardadas en tareas mediante DPAPI, en el perfil de Windows que las configuró.
 - Restaurar una base de datos puede reemplazar la base elegida. Para SQL Server remoto, usa una ruta UNC compartida y concede acceso a la cuenta del servicio SQL Server. Si el destino es la nube, configura la carpeta temporal UNC en **Ajustes**.
 
@@ -70,7 +71,7 @@ YBackup protege los secretos OAuth y las credenciales guardadas mediante DPAPI p
 
 - Windows 10 versión 1809 (build 17763) o posterior, o Windows 11.
 - Para compilar, SDK de .NET 10 y Visual Studio con las herramientas de desarrollo de aplicaciones de Windows y WinUI 3.
-- Acceso a los servidores y permisos de copia o restauración para las bases de datos que uses. La distribución x64 incluye los clientes MySQL. Puedes indicar otros ejecutables compatibles mediante `MYSQLDUMP_PATH` y `MYSQL_PATH`.
+- Acceso a los servidores y permisos de copia o restauración para las bases de datos que uses. La distribución x64 incluye los clientes MySQL. Para exportaciones, puedes seleccionar otro `mysqldump.exe` o `mariadb-dump.exe` en **Ajustes → Bases de datos**; si la ruta no existe, YBackup usa el cliente incluido.
 
 ## Compilar
 

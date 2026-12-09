@@ -417,24 +417,52 @@ public sealed class DestinationsPage : UserControl
         try
         {
             if (string.IsNullOrWhiteSpace(_local.Text)) { _localStatus.Text = "Indica una carpeta para las copias."; return; }
-            var fullPath = LocalDestinationBinding.Bind(
-                _local.Text.Trim(),
-                _localIdentityMode.SelectedIndex == 1 ? _localVolumeLabel.Text.Trim() : null);
+            var destination = _local.Text.Trim();
+            string fullPath;
+            var usedVolumeLabelFallback = false;
+            try
+            {
+                fullPath = LocalDestinationBinding.Bind(
+                    destination,
+                    _localIdentityMode.SelectedIndex == 1 ? _localVolumeLabel.Text.Trim() : null);
+            }
+            catch (UnauthorizedAccessException) when (_localIdentityMode.SelectedIndex == 0)
+            {
+                // Some drives allow writes in the backup folder but protect their root.
+                // Use the volume label when available so saving the destination does not
+                // require granting YBackup write access to the drive root.
+                var volumeLabel = LocalDestinationBinding.GetVolumeLabel(destination);
+                if (string.IsNullOrWhiteSpace(volumeLabel)) throw;
+                Preferences.Set(LocalDestinationBinding.IdentityModePreference, "Label");
+                try { fullPath = LocalDestinationBinding.Bind(destination, volumeLabel); }
+                catch
+                {
+                    Preferences.Set(LocalDestinationBinding.IdentityModePreference, "Marker");
+                    throw;
+                }
+                _localIdentityMode.SelectedIndex = 1;
+                _localVolumeLabel.Text = volumeLabel;
+                usedVolumeLabelFallback = true;
+            }
             Preferences.Set("Destination.Local", fullPath);
             _local.Text = fullPath;
-            _localStatus.Text = _localIdentityMode.SelectedIndex == 0
-                ? $"Destino guardado. Identificador oculto verificado en la raíz de la unidad ({LocalDestinationBinding.MarkerFileName})."
-                : "Destino guardado. Se usará el nombre de volumen para reconocer la unidad.";
+            _localStatus.Text = usedVolumeLabelFallback
+                ? string.Format(LocalizationService.Translate("Destino guardado. Windows no permitió escribir en la raíz de la unidad; se identificará por su nombre de volumen «{0}»."), _localVolumeLabel.Text)
+                : _localIdentityMode.SelectedIndex == 0
+                ? string.Format(LocalizationService.Translate("Destino guardado. Identificador oculto verificado en la raíz de la unidad ({0})."), LocalDestinationBinding.MarkerFileName)
+                : LocalizationService.Translate("Destino guardado. Se usará el nombre de volumen para reconocer la unidad.");
             _localStatus.Foreground = PageFactory.Brush("GreenBrush");
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
         {
-            _localStatus.Text = ex.Message;
+            _localStatus.Text = ex is FileNotFoundException { FileName: { } missingFile }
+                ? string.Format(LocalizationService.Translate("No se encontró el archivo «{0}»."), missingFile)
+                : LocalizationService.Translate(ex.Message);
             _localStatus.Foreground = PageFactory.Brush("OrangeBrush");
         }
     }
 
     private void UpdateIdentityHint() => _identityHint.Text = _localIdentityMode.SelectedIndex == 1
-        ? "Escribe el nombre asignado a esta unidad en Windows. Debe coincidir con el nombre detectado y ser único; si cambia la letra, YBackup la buscará por ese nombre."
-        : $"Archivo en la raíz: YBackup crea el archivo oculto {LocalDestinationBinding.MarkerFileName}. La cuenta debe tener permiso para escribir en la raíz de la unidad.";
+        ? LocalizationService.Translate("Escribe el nombre asignado a esta unidad en Windows. Debe coincidir con el nombre detectado y ser único; si cambia la letra, YBackup la buscará por ese nombre.")
+        : string.Format(LocalizationService.Translate("Archivo en la raíz: YBackup crea el archivo oculto {0}. La cuenta debe tener permiso para escribir en la raíz de la unidad."), LocalDestinationBinding.MarkerFileName);
 }

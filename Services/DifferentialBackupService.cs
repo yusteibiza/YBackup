@@ -141,7 +141,7 @@ public static class DifferentialBackupService
     {
         if (request.DatabaseEngine != DatabaseEngine.None) return new(false, "Las copias incrementales y diferenciales solo están disponibles para archivos y carpetas; selecciona completa para una base de datos.");
         var sources = request.Sources.Count > 0 ? request.Sources.ToArray() : string.IsNullOrWhiteSpace(request.SourceLocation) ? [] : [request.SourceLocation];
-        if (sources.Length == 0 || sources.Any(source => !File.Exists(source) && !Directory.Exists(source))) return new(false, "Uno o más orígenes diferenciales no existen.");
+        if (sources.Length == 0) return new(false, "Selecciona al menos un origen para la copia.");
         if (request.Compression == CompressionKind.None) return new(false, "Las copias diferenciales necesitan el formato ZIP para almacenar el manifiesto y los cambios.");
         if (request.Password is not null) return new(false, "El formato diferencial cifrado todavía no está disponible. Quita el cifrado o selecciona copia completa.");
 
@@ -159,21 +159,53 @@ public static class DifferentialBackupService
             if (prior is { Kind: "differential" } && FindRestoreBase(destination, prior) is null) prior = null;
             if (request.Kind != BackupKind.Full && (prior is null || FindRestoreBase(destination, prior) is null))
                 return new(false, $"No hay una cadena de copia completa válida. Crea una copia completa nueva antes de continuar con {(request.Kind == BackupKind.Incremental ? "incrementales" : "diferenciales")}.");
-            var snapshot = await SnapshotAsync(sources, request, progress, ct);
+            var issues = new List<BackupFileIssue>();
+            var snapshot = await SnapshotAsync(sources, request, issues, progress, ct);
             var full = prior is null || request.Kind == BackupKind.Full;
             var priorArchive = full ? null : FindArchiveForId(destination, prior!.BackupId);
             var restoreBase = full ? null : FindRestoreBase(destination, prior!);
             var parent = full ? null : request.Kind == BackupKind.Incremental ? prior!.BackupId : GetBackupId(restoreBase!);
             var comparison = full ? null : LoadManifest(request.Kind == BackupKind.Incremental ? priorArchive : restoreBase);
             if (!full && comparison is null) return new(false, "No se encuentra la copia base necesaria. Crea una copia completa nueva.");
-            if (!full && request.Kind == BackupKind.Differential)
+            if (!full && request.Kind == BackupKind.Differential && issues.Count == 0)
             {
                 var deletedFromBase = comparison!.Files.Select(item => item.RelativePath).Except(snapshot.Keys, StringComparer.OrdinalIgnoreCase).ToArray();
                 if (deletedFromBase.Length > 0) return new(false, $"La copia diferencial detectó {deletedFromBase.Length} archivos eliminados desde la base. Crea una copia completa para mantener una restauración exacta.");
             }
             var comparisonFiles = comparison?.Files.ToDictionary(f => f.RelativePath, StringComparer.OrdinalIgnoreCase) ?? new Dictionary<string, ManifestEntry>(StringComparer.OrdinalIgnoreCase);
+            if (issues.Count > 0)
+                foreach (var previous in comparisonFiles.Values)
+                    snapshot.TryAdd(previous.RelativePath, previous);
             var current = full ? snapshot.Values.ToList() : snapshot.Values.Where(item => !comparisonFiles.TryGetValue(item.RelativePath, out var previous) || previous.Sha256 != item.Sha256).ToList();
-            var deletedPaths = request.Kind == BackupKind.Incremental
+            var staged = new List<(ManifestEntry Item, string Path)>();
+            try
+            {
+                foreach (var item in current)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var sourcePath = ResolveSourcePath(sources, item);
+                    var stagePath = await BackupFileErrors.StageAsync(sourcePath, destination, issues, ct);
+                    if (stagePath is null)
+                    {
+                        if (comparisonFiles.TryGetValue(item.RelativePath, out var previous)) snapshot[item.RelativePath] = previous;
+                        else snapshot.Remove(item.RelativePath);
+                        continue;
+                    }
+                    await using var stagedInput = File.OpenRead(stagePath);
+                    var stagedHash = Convert.ToHexString(await SHA256.HashDataAsync(stagedInput, ct));
+                    var stagedItem = item with { Length = stagedInput.Length, Sha256 = stagedHash };
+                    snapshot[item.RelativePath] = stagedItem;
+                    staged.Add((stagedItem, stagePath));
+                }
+            }
+            catch { foreach (var (_, stagePath) in staged) BackupFileErrors.TryDelete(stagePath); throw; }
+            current = staged.Select(item => item.Item).ToList();
+            if (full && current.Count == 0 && issues.Count > 0)
+            {
+                foreach (var (_, stagePath) in staged) BackupFileErrors.TryDelete(stagePath);
+                return new(false, "No se pudo copiar ningún archivo." + BackupFileErrors.Describe(issues)) { FileIssues = issues };
+            }
+            var deletedPaths = request.Kind == BackupKind.Incremental && issues.Count == 0
                 ? comparisonFiles.Keys.Except(snapshot.Keys, StringComparer.OrdinalIgnoreCase).ToList()
                 : [];
             var id = $"{DateTime.UtcNow:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}";
@@ -188,14 +220,12 @@ public static class DifferentialBackupService
                 {
                     var meta = archive.CreateEntry(".ybackup/manifest.json");
                     await using (var entry = meta.Open()) await JsonSerializer.SerializeAsync(entry, manifestEntry, cancellationToken: ct);
-                    foreach (var item in current)
+                    foreach (var (item, stagedPath) in staged)
                     {
                         ct.ThrowIfCancellationRequested();
-                        var path = ResolveSourcePath(sources, item);
-                        if (!File.Exists(path)) continue;
                         var entry = archive.CreateEntry(item.RelativePath, request.Level == CompressionLevel.Fast ? System.IO.Compression.CompressionLevel.Fastest : System.IO.Compression.CompressionLevel.Optimal);
                         await using var target = entry.Open();
-                        await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+                        await using var input = new FileStream(stagedPath, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
                         await input.CopyToAsync(target, 131072, ct);
                         progress?.Invoke($"Guardando cambio: {item.RelativePath}");
                     }
@@ -207,9 +237,13 @@ public static class DifferentialBackupService
                     File.Move(stateTemp, statePath, overwrite: true);
                 }
                 finally { try { File.Delete(stateTemp); } catch (IOException) { } }
-                ActivityLog.Add($"Copia {KindLabel(kind)} «{request.Name}» creada con {current.Count} archivos y {deletedPaths.Count} eliminaciones.", path: output);
-                BackupService.ApplyRetention(destination, name, request.RetentionCount);
-                return new(true, $"Copia {KindLabel(kind)} guardada en:\n{output}\nArchivos incluidos: {current.Count}", output, current.Count);
+                ActivityLog.Add($"Copia {KindLabel(kind)} «{request.Name}» creada con {current.Count} archivos y {deletedPaths.Count} eliminaciones." +
+                    (issues.Count > 0 ? $" Se omitieron {issues.Count} archivos o carpetas." : ""),
+                    issues.Count > 0 ? "Error" : "Información", "Copia", output);
+                if (issues.Count == 0) BackupService.ApplyRetention(destination, name, request.RetentionCount);
+                return new(true, $"Copia {KindLabel(kind)} guardada en:\n{output}\nArchivos incluidos: {current.Count}" +
+                    (issues.Count > 0 ? "\nLa retención se ha pospuesto para conservar copias anteriores completas." : "") +
+                    BackupFileErrors.Describe(issues), output, current.Count) { FileIssues = issues };
             }
             catch (OperationCanceledException)
             {
@@ -221,11 +255,12 @@ public static class DifferentialBackupService
                 try { File.Delete(output); } catch (IOException) { }
                 return new(false, $"Error en copia {KindLabel(kind).ToLowerInvariant()}: {ex.Message}");
             }
+            finally { foreach (var (_, stagePath) in staged) BackupFileErrors.TryDelete(stagePath); }
         }
         finally { stateGuard.Release(); }
     }
 
-    private static async Task<Dictionary<string, ManifestEntry>> SnapshotAsync(IReadOnlyList<string> sources, BackupRequest request, Action<string>? progress, CancellationToken ct)
+    private static async Task<Dictionary<string, ManifestEntry>> SnapshotAsync(IReadOnlyList<string> sources, BackupRequest request, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         var result = new Dictionary<string, ManifestEntry>(StringComparer.OrdinalIgnoreCase);
         for (var sourceIndex = 0; sourceIndex < sources.Count; sourceIndex++)
@@ -233,17 +268,22 @@ public static class DifferentialBackupService
             var source = sources[sourceIndex];
             var isDirectory = Directory.Exists(source);
             var root = isDirectory ? Path.GetFullPath(source) : Path.GetDirectoryName(Path.GetFullPath(source))!;
-            var paths = File.Exists(source) ? new[] { source } : BackupService.EnumerateSourceFiles(source, request.Destination, BackupService.IsRecursiveSource(request, source)).ToArray();
+            var paths = File.Exists(source) ? new[] { source } : BackupService.EnumerateSourceFiles(source, request.Destination, BackupService.IsRecursiveSource(request, source), (path, ex) => BackupFileErrors.Add(issues, path, ex)).ToArray();
             foreach (var path in paths)
             {
                 ct.ThrowIfCancellationRequested();
                 var sourceRelative = File.Exists(source) ? Path.GetFileName(source) : Path.GetRelativePath(root, path).Replace('\\', '/');
                 var relative = BackupService.ArchiveEntryPath(sources, sourceIndex, sourceRelative, isDirectory, source);
                 progress?.Invoke($"Analizando {relative}…");
-                await using var stream = File.OpenRead(path);
-                var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
-                var info = new FileInfo(path);
-                result[relative] = new(relative, info.Length, info.LastWriteTimeUtc, hash, sourceIndex, sourceRelative);
+                try
+                {
+                    await using var stream = File.OpenRead(path);
+                    var hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
+                    var info = new FileInfo(path);
+                    result[relative] = new(relative, info.Length, info.LastWriteTimeUtc, hash, sourceIndex, sourceRelative);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) when (BackupFileErrors.IsFileError(ex)) { BackupFileErrors.Add(issues, path, ex); }
             }
         }
         return result;

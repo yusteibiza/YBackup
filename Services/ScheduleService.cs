@@ -103,6 +103,20 @@ public static class ScheduleService
         }
     }
 
+    public static void SaveAfterElevatedRegistration(ScheduledBackup task, bool isNew)
+    {
+        var tasks = LoadBackups().ToList();
+        var index = tasks.FindIndex(existing => existing.Id == task.Id);
+        if (isNew && index >= 0) throw new InvalidOperationException("Ya existe una tarea con ese identificador.");
+        if (!isNew && index < 0) throw new InvalidOperationException("La tarea seleccionada ya no existe.");
+        if (index >= 0 && tasks[index].CreatedAt != default)
+            task = task with { CreatedAt = tasks[index].CreatedAt };
+        WindowsTaskScheduler.SaveTaskConfig(task);
+        if (isNew) tasks.Add(task);
+        else tasks[index] = task;
+        SaveBackups(tasks);
+    }
+
     public static void RemoveBackup(Guid id)
     {
         var task = LoadBackups().FirstOrDefault(item => item.Id == id);

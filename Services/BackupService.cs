@@ -25,25 +25,34 @@ public static class BackupService
         var safeName = SafeName(request.Name);
         var instanceId = Guid.NewGuid().ToString("N")[..8];
         var output = Path.Combine(destination, $"{safeName}-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{instanceId}{(request.Password is not null && request.Compression == CompressionKind.Zip ? ".aes" : "")}{extension}");
+        var issues = new List<BackupFileIssue>();
+        var included = 0;
         try
         {
             progress?.Invoke("Preparando copia…");
             if (request.Compression == CompressionKind.Zip)
             {
-                if (!string.IsNullOrEmpty(request.Password)) await CreateEncryptedZipAsync(request, output, progress, cancellationToken);
-                else await CreateZipAsync(request, output, progress, cancellationToken);
+                if (!string.IsNullOrEmpty(request.Password)) included = await CreateEncryptedZipAsync(request, output, issues, progress, cancellationToken);
+                else included = await CreateZipAsync(request, output, issues, progress, cancellationToken);
             }
             else
             {
-                await CreatePlainContainerAsync(request, output, progress, cancellationToken);
+                included = await CreatePlainContainerAsync(request, output, issues, progress, cancellationToken);
+            }
+            if (included == 0 && issues.Count > 0)
+            {
+                TryDelete(output);
+                return new(false, "No se pudo copiar ningún archivo." + BackupFileErrors.Describe(issues)) { FileIssues = issues };
             }
             var size = new FileInfo(output).Length;
             cancellationToken.ThrowIfCancellationRequested();
-            var fileCount = TryCountIncludedFiles(request, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            ActivityLog.Add($"Copia «{request.Name}» completada ({FormatSize(size)}).", path: output);
-            ApplyRetention(request.Destination, SafeName(request.Name), request.RetentionCount);
-            return new(true, $"La copia se ha guardado correctamente en:\n{output}\n\nTamaño: {FormatSize(size)}", output, fileCount);
+            ActivityLog.Add($"Copia «{request.Name}» completada ({FormatSize(size)})." +
+                (issues.Count > 0 ? $" Se omitieron {issues.Count} archivos o carpetas; consulta los errores del registro." : ""),
+                issues.Count > 0 ? "Error" : "Información", "Copia", output);
+            if (issues.Count == 0) ApplyRetention(request.Destination, SafeName(request.Name), request.RetentionCount);
+            return new(true, $"La copia se ha guardado en:\n{output}\n\nTamaño: {FormatSize(size)}. Archivos incluidos: {included}." +
+                (issues.Count > 0 ? " La retención se ha pospuesto para conservar copias anteriores completas." : "") +
+                BackupFileErrors.Describe(issues), output, included) { FileIssues = issues };
         }
         catch (OperationCanceledException)
         {
@@ -56,30 +65,6 @@ public static class BackupService
             TryDelete(output);
             return new(false, $"No se pudo completar la copia.\n{ex.Message}");
         }
-    }
-
-    private static int? TryCountIncludedFiles(BackupRequest request, CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (request.DatabaseEngine != DatabaseEngine.None)
-                return request.DatabaseNames is { Count: > 0 } ? request.DatabaseNames.Count : 1;
-            IEnumerable<string> sources = request.Sources.Count > 0 ? request.Sources : string.IsNullOrWhiteSpace(request.SourceLocation) ? Array.Empty<string>() : new[] { request.SourceLocation };
-            var count = 0;
-            foreach (var source in sources)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (File.Exists(source)) count++;
-                else if (Directory.Exists(source))
-                    foreach (var _ in EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source)))
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        count++;
-                    }
-            }
-            return count;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException) { return null; }
     }
 
     public static void ApplyRetention(string destination, string name, int keep)
@@ -112,11 +97,12 @@ public static class BackupService
         foreach (var old in files.Where(file => !retained.Contains(file))) TryDelete(old);
     }
 
-    private static async Task CreateZipAsync(BackupRequest request, string output, Action<string>? progress, CancellationToken ct)
+    private static async Task<int> CreateZipAsync(BackupRequest request, string output, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         using var file = new FileStream(output, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 131072, useAsync: true);
         using var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: false, Encoding.UTF8);
         var compression = request.Level == CompressionLevel.Store ? System.IO.Compression.CompressionLevel.NoCompression : request.Level == CompressionLevel.Fast ? System.IO.Compression.CompressionLevel.Fastest : System.IO.Compression.CompressionLevel.Optimal;
+        var included = 0;
         for (var sourceIndex = 0; sourceIndex < request.Sources.Count; sourceIndex++)
         {
             var source = request.Sources[sourceIndex];
@@ -124,26 +110,28 @@ public static class BackupService
             if (File.Exists(source))
             {
                 var name = ArchiveFileName(source);
-                await AddFileAsync(archive, source, ArchiveEntryPath(request.Sources, sourceIndex, name, false), compression, progress, ct);
+                if (await AddFileAsync(archive, source, ArchiveEntryPath(request.Sources, sourceIndex, name, false), output, compression, issues, progress, ct)) included++;
             }
             else if (Directory.Exists(source))
             {
                 var root = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                foreach (var filePath in EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source)))
+                foreach (var filePath in EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source), (path, ex) => BackupFileErrors.Add(issues, path, ex)))
                 {
                     ct.ThrowIfCancellationRequested();
-                    await AddFileAsync(archive, filePath, ArchiveEntryPath(request.Sources, sourceIndex, Path.GetRelativePath(root, filePath), true, source), compression, progress, ct);
+                    if (await AddFileAsync(archive, filePath, ArchiveEntryPath(request.Sources, sourceIndex, Path.GetRelativePath(root, filePath), true, source), output, compression, issues, progress, ct)) included++;
                 }
             }
-            else throw new FileNotFoundException("No se encontró el origen seleccionado.", source);
+            else BackupFileErrors.Add(issues, source, new FileNotFoundException("No se encontró el origen seleccionado.", source));
         }
+        return included;
     }
 
-    private static async Task CreateEncryptedZipAsync(BackupRequest request, string output, Action<string>? progress, CancellationToken ct)
+    private static async Task<int> CreateEncryptedZipAsync(BackupRequest request, string output, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         using var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, useAsync: false);
         using var archive = new ZipOutputStream(file) { IsStreamOwner = false, Password = request.Password };
         archive.SetLevel(request.Level switch { CompressionLevel.Store => 0, CompressionLevel.Fast => 1, CompressionLevel.Maximum => 9, _ => 5 });
+        var included = 0;
         for (var sourceIndex = 0; sourceIndex < request.Sources.Count; sourceIndex++)
         {
             var source = request.Sources[sourceIndex];
@@ -151,68 +139,96 @@ public static class BackupService
             if (File.Exists(source))
             {
                 var name = ArchiveFileName(source);
-                await AddEncryptedFileAsync(archive, source, ArchiveEntryPath(request.Sources, sourceIndex, name, false), progress, ct);
+                if (await AddEncryptedFileAsync(archive, source, ArchiveEntryPath(request.Sources, sourceIndex, name, false), output, issues, progress, ct)) included++;
             }
             else if (Directory.Exists(source))
             {
                 var root = Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-                foreach (var filePath in EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source)))
+                foreach (var filePath in EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source), (path, ex) => BackupFileErrors.Add(issues, path, ex)))
                 {
                     ct.ThrowIfCancellationRequested();
-                    await AddEncryptedFileAsync(archive, filePath, ArchiveEntryPath(request.Sources, sourceIndex, Path.GetRelativePath(root, filePath), true, source), progress, ct);
+                    if (await AddEncryptedFileAsync(archive, filePath, ArchiveEntryPath(request.Sources, sourceIndex, Path.GetRelativePath(root, filePath), true, source), output, issues, progress, ct)) included++;
                 }
             }
-            else throw new FileNotFoundException("No se encontró el origen seleccionado.", source);
+            else BackupFileErrors.Add(issues, source, new FileNotFoundException("No se encontró el origen seleccionado.", source));
         }
         archive.Finish();
         await file.FlushAsync(ct);
+        return included;
     }
 
-    private static async Task AddEncryptedFileAsync(ZipOutputStream archive, string source, string entryName, Action<string>? progress, CancellationToken ct)
+    private static async Task<bool> AddEncryptedFileAsync(ZipOutputStream archive, string source, string entryName, string output, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         progress?.Invoke($"Comprimiendo {Path.GetFileName(source)}…");
-        var entry = new ZipEntry(entryName.Replace('\\', '/')) { DateTime = File.GetLastWriteTime(source), AESKeySize = 256 };
-        archive.PutNextEntry(entry);
-        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
-        await input.CopyToAsync(archive, 131072, ct);
-        archive.CloseEntry();
+        var staged = await BackupFileErrors.StageAsync(source, Path.GetDirectoryName(output)!, issues, ct);
+        if (staged is null) return false;
+        try
+        {
+            var entry = new ZipEntry(entryName.Replace('\\', '/')) { DateTime = File.GetLastWriteTime(source), AESKeySize = 256 };
+            archive.PutNextEntry(entry);
+            await using var input = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+            await input.CopyToAsync(archive, 131072, ct);
+            archive.CloseEntry();
+            return true;
+        }
+        finally { BackupFileErrors.TryDelete(staged); }
     }
 
-    private static async Task AddFileAsync(ZipArchive archive, string source, string entryName, System.IO.Compression.CompressionLevel compression, Action<string>? progress, CancellationToken ct)
+    private static async Task<bool> AddFileAsync(ZipArchive archive, string source, string entryName, string output, System.IO.Compression.CompressionLevel compression, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         progress?.Invoke($"Añadiendo {Path.GetFileName(source)}…");
-        var entry = archive.CreateEntry(entryName.Replace('\\', '/'), compression);
-        entry.LastWriteTime = new DateTimeOffset(File.GetLastWriteTime(source));
-        await using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
-        await using var output = entry.Open();
-        await input.CopyToAsync(output, 131072, ct);
+        var staged = await BackupFileErrors.StageAsync(source, Path.GetDirectoryName(output)!, issues, ct);
+        if (staged is null) return false;
+        try
+        {
+            var entry = archive.CreateEntry(entryName.Replace('\\', '/'), compression);
+            entry.LastWriteTime = new DateTimeOffset(File.GetLastWriteTime(source));
+            await using var input = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+            await using var entryOutput = entry.Open();
+            await input.CopyToAsync(entryOutput, 131072, ct);
+            return true;
+        }
+        finally { BackupFileErrors.TryDelete(staged); }
     }
 
-    private static async Task CreatePlainContainerAsync(BackupRequest request, string output, Action<string>? progress, CancellationToken ct)
+    private static async Task<int> CreatePlainContainerAsync(BackupRequest request, string output, List<BackupFileIssue> issues, Action<string>? progress, CancellationToken ct)
     {
         await using var stream = new FileStream(output, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, useAsync: true);
         await stream.WriteAsync(Encoding.UTF8.GetBytes("YBACKUP/1\n"), ct);
         using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
+        var included = 0;
         for (var sourceIndex = 0; sourceIndex < request.Sources.Count; sourceIndex++)
         {
             var source = request.Sources[sourceIndex];
-                var paths = File.Exists(source) ? [source] : Directory.Exists(source) ? EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source)).ToArray() : throw new FileNotFoundException("No se encontró el origen seleccionado.", source);
+            var paths = File.Exists(source) ? [source] : Directory.Exists(source)
+                ? EnumerateSourceFiles(source, request.Destination, IsRecursiveSource(request, source), (path, ex) => BackupFileErrors.Add(issues, path, ex)).ToArray()
+                : Array.Empty<string>();
+            if (paths.Length == 0 && !Directory.Exists(source) && !File.Exists(source))
+                BackupFileErrors.Add(issues, source, new FileNotFoundException("No se encontró el origen seleccionado.", source));
             var basePath = Directory.Exists(source) ? Path.GetFullPath(source).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar : Path.GetDirectoryName(Path.GetFullPath(source))! + Path.DirectorySeparatorChar;
             foreach (var path in paths)
             {
                 ct.ThrowIfCancellationRequested();
+                var staged = await BackupFileErrors.StageAsync(path, Path.GetDirectoryName(output)!, issues, ct);
+                if (staged is null) continue;
+                try
+                {
                 var relative = ArchiveEntryPath(request.Sources, sourceIndex, Path.GetRelativePath(basePath, path).Replace('\\', '/'), Directory.Exists(source), source);
                 var name = Encoding.UTF8.GetBytes(relative);
-                var length = new FileInfo(path).Length;
+                var length = new FileInfo(staged).Length;
                 progress?.Invoke($"Copiando {Path.GetFileName(path)}…");
                 writer.Write(name.Length);
                 writer.Write(name);
                 writer.Write(length);
                 writer.Flush();
-                await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
+                await using var input = new FileStream(staged, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, useAsync: true);
                 await input.CopyToAsync(stream, 131072, ct);
+                included++;
+                }
+                finally { BackupFileErrors.TryDelete(staged); }
             }
         }
+        return included;
     }
 
     internal static string ArchiveEntryPath(IReadOnlyList<string> sources, int sourceIndex, string relativePath, bool directorySource, string? sourcePath = null)
@@ -640,7 +656,7 @@ public static class BackupService
     internal static bool IsRecursiveSource(BackupRequest request, string source) =>
         request.NonRecursiveSources?.Contains(source, StringComparer.OrdinalIgnoreCase) != true;
 
-    internal static IEnumerable<string> EnumerateSourceFiles(string source, string destination, bool recursive = true)
+    internal static IEnumerable<string> EnumerateSourceFiles(string source, string destination, bool recursive = true, Action<string, Exception>? onError = null)
     {
         var sourceRoot = Path.GetFullPath(source);
         var destinationPath = Path.GetFullPath(destination);
@@ -648,15 +664,55 @@ public static class BackupService
         if (relativeDestination == ".") throw new InvalidOperationException("El destino de la copia no puede ser la misma carpeta que el origen.");
         var destinationInsideSource = !Path.IsPathRooted(relativeDestination) && relativeDestination != ".." && !relativeDestination.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
         var destinationPrefix = Path.EndsInDirectorySeparator(destinationPath) ? destinationPath : destinationPath + Path.DirectorySeparatorChar;
-        foreach (var path in Directory.EnumerateFiles(source, "*", recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly))
+        var pending = new Stack<string>();
+        pending.Push(source);
+        while (pending.Count > 0)
         {
-            if (Path.GetFileName(path).Equals(LocalDestinationBinding.MarkerFileName, StringComparison.OrdinalIgnoreCase)) continue;
-            if (IsWindowsDevicePath(path) || IsReservedDeviceName(Path.GetFileName(path))) continue;
-            var fullPath = Path.GetFullPath(path);
-            try { if ((File.GetAttributes(fullPath) & FileAttributes.Device) != 0) continue; }
-            catch (FileNotFoundException) { continue; }
-            if (destinationInsideSource && (fullPath.Equals(destinationPath, StringComparison.OrdinalIgnoreCase) || fullPath.StartsWith(destinationPrefix, StringComparison.OrdinalIgnoreCase))) continue;
-            yield return path;
+            var directory = pending.Pop();
+            string[] files;
+            try { files = Directory.GetFiles(directory); }
+            catch (Exception ex) when (BackupFileErrors.IsFileError(ex))
+            {
+                if (onError is null) throw;
+                onError(directory, ex);
+                continue;
+            }
+            foreach (var path in files)
+            {
+                if (Path.GetFileName(path).Equals(LocalDestinationBinding.MarkerFileName, StringComparison.OrdinalIgnoreCase)) continue;
+                if (IsWindowsDevicePath(path) || IsReservedDeviceName(Path.GetFileName(path))) continue;
+                var fullPath = Path.GetFullPath(path);
+                try { if ((File.GetAttributes(fullPath) & FileAttributes.Device) != 0) continue; }
+                catch (Exception ex) when (BackupFileErrors.IsFileError(ex))
+                {
+                    if (onError is null) throw;
+                    onError(path, ex);
+                    continue;
+                }
+                if (destinationInsideSource && (fullPath.Equals(destinationPath, StringComparison.OrdinalIgnoreCase) || fullPath.StartsWith(destinationPrefix, StringComparison.OrdinalIgnoreCase))) continue;
+                yield return path;
+            }
+            if (!recursive) continue;
+            string[] directories;
+            try { directories = Directory.GetDirectories(directory); }
+            catch (Exception ex) when (BackupFileErrors.IsFileError(ex))
+            {
+                if (onError is null) throw;
+                onError(directory, ex);
+                continue;
+            }
+            foreach (var child in directories)
+            {
+                if (destinationInsideSource && (child.Equals(destinationPath, StringComparison.OrdinalIgnoreCase) || child.StartsWith(destinationPrefix, StringComparison.OrdinalIgnoreCase))) continue;
+                try { if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue; }
+                catch (Exception ex) when (BackupFileErrors.IsFileError(ex))
+                {
+                    if (onError is null) throw;
+                    onError(child, ex);
+                    continue;
+                }
+                pending.Push(child);
+            }
         }
     }
     private static bool IsWindowsDevicePath(string? path) =>

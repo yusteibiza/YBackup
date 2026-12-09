@@ -7,6 +7,8 @@ namespace YBackup.Views;
 
 public sealed class RestorePage : UserControl
 {
+    private sealed record UnavailableBackupTask(ScheduledBackup Task, string DestinationSummary);
+
     private readonly Func<string, string, string?, IReadOnlySet<string>?, CancellationToken, Task<OperationResult>> _restore;
     private readonly Window _window = App.CurrentWindow ?? throw new InvalidOperationException("No se encontró la ventana principal.");
     private readonly TextBox _archive = PageFactory.Input("Selecciona un ZIP o fichero .backup");
@@ -72,25 +74,57 @@ public sealed class RestorePage : UserControl
         _archiveSource.SelectedIndex = 0;
         UpdateArchiveSource();
         var configuredFolder = Preferences.Get("Destination.Local", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "YBackup"));
-        string localFolder;
-        try { localFolder = LocalDestinationBinding.Resolve(configuredFolder); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+        var tasks = ScheduleService.LoadBackups();
+        var taskFolders = tasks.ToDictionary(task => task.Id, task => GetLocalTaskDestinations(task.Request));
+        var candidates = new[] { configuredFolder }.Concat(taskFolders.Values.SelectMany(paths => paths))
+            .Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var searchableFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unavailableFolders = new List<string>();
+        string? staleConfiguredFolder = null;
+        foreach (var candidate in candidates)
         {
-            await new ContentDialog { Title = "No se encontró el destino local", Content = ex.Message, CloseButtonText = "Cerrar", RequestedTheme = MainWindow.ActiveTheme, XamlRoot = XamlRoot }.PrepareForLanguage().ShowAsync();
-            return;
+            var isConfiguredFolder = string.Equals(candidate, configuredFolder, StringComparison.OrdinalIgnoreCase);
+            try
+            {
+                var fullPath = Path.GetFullPath(candidate);
+                var resolved = LocalDestinationBinding.HasBinding(fullPath) ? LocalDestinationBinding.Resolve(fullPath) : fullPath;
+                if (Directory.Exists(resolved)) searchableFolders.Add(resolved);
+                else
+                {
+                    unavailableFolders.Add($"{candidate} (la carpeta no existe)");
+                    if (isConfiguredFolder) staleConfiguredFolder = candidate;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException)
+            {
+                unavailableFolders.Add($"{candidate} ({ex.Message})");
+                if (isConfiguredFolder) staleConfiguredFolder = candidate;
+            }
         }
-        var progress = CreateProgressDialog("Buscando copias locales", "Buscando archivos ZIP y .backup en la carpeta local de copias…");
+        var folders = searchableFolders.ToArray();
+        var progress = CreateProgressDialog("Buscando copias locales", "Buscando archivos ZIP y .backup en los destinos locales configurados…");
         var progressOperation = progress.PrepareForLanguage().ShowAsync();
         IReadOnlyList<string> localArchives;
         try
         {
             await Task.Delay(100);
-            localArchives = await Task.Run(() => Directory.Exists(localFolder)
-                ? Directory.EnumerateFiles(localFolder, "*", SearchOption.TopDirectoryOnly)
-                    .Where(path => path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".backup", StringComparison.OrdinalIgnoreCase))
-                    .OrderByDescending(File.GetLastWriteTimeUtc)
-                    .ToArray()
-                : Array.Empty<string>());
+            localArchives = await Task.Run(() =>
+            {
+                var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var folder in folders)
+                {
+                    try
+                    {
+                        foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Where(IsBackupArchive))
+                            found.Add(path);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                    {
+                        ActivityLog.Add($"No se pudieron consultar las copias de «{folder}»: {ex.Message}", "Error", "Restauración", folder);
+                    }
+                }
+                return found.OrderByDescending(File.GetLastWriteTimeUtc).ToArray();
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -102,7 +136,15 @@ public sealed class RestorePage : UserControl
             progress.Hide();
             await progressOperation;
         }
-        var selectedPath = await ShowLocalArchivesDialogAsync(localArchives, localFolder);
+        var missingTasks = tasks.Where(task => taskFolders[task.Id].Count > 0)
+            .Where(task => !taskFolders[task.Id].Any(destination => HasTaskArchive(task, destination, folders, localArchives)))
+            .Select(task => new UnavailableBackupTask(task, string.Join(" · ", taskFolders[task.Id])))
+            .ToArray();
+        var destinationSummary = folders.Length > 0 ? string.Join(" · ", folders) : configuredFolder;
+        var warning = unavailableFolders.Count > 0
+            ? $"No se encontraron algunas carpetas configuradas: {string.Join("; ", unavailableFolders)}"
+            : null;
+        var selectedPath = await ShowLocalArchivesDialogAsync(localArchives, destinationSummary, warning, missingTasks, staleConfiguredFolder, unavailableFolders);
         if (selectedPath is null) return;
         _archive.Text = selectedPath;
         _databaseMetadata = null;
@@ -122,47 +164,264 @@ public sealed class RestorePage : UserControl
         await PreviewAsync();
     }
 
-    private async Task<string?> ShowLocalArchivesDialogAsync(IReadOnlyList<string> archives, string folder)
+    private async Task<string?> ShowLocalArchivesDialogAsync(IReadOnlyList<string> archives, string folder, string? destinationWarning = null, IReadOnlyList<UnavailableBackupTask>? missingTasks = null, string? staleConfiguredFolder = null, IReadOnlyList<string>? unavailableFolders = null)
     {
         var list = new ListView { SelectionMode = ListViewSelectionMode.Single, MaxHeight = 360 };
         foreach (var path in archives)
         {
             var file = new FileInfo(path);
             var item = new ListViewItem { Tag = path, Padding = new Thickness(10, 8, 10, 8) };
-            item.Content = new StackPanel { Spacing = 3, Children = { PageFactory.Text(file.Name, 12, true), PageFactory.Text($"{file.LastWriteTime:dd/MM/yyyy HH:mm} · {file.Length / 1024:N0} KB", 10, false, "TextSecondaryBrush") } };
+            item.Content = new StackPanel { Spacing = 3, Children = { PageFactory.Text(file.Name, 12, true), PageFactory.Text($"{file.LastWriteTime:dd/MM/yyyy HH:mm} · {file.Length / 1024:N0} KB · {file.DirectoryName}", 10, false, "TextSecondaryBrush") } };
             list.Items.Add(item);
         }
-        var content = new StackPanel { Spacing = 8, Children =
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(PageFactory.Text("Selecciona una copia local para restaurarla.", 12, false, "TextSecondaryBrush"));
+        var locationSummary = PageFactory.Text($"Ubicaciones consultadas: {folder}", 10, false, "TextSecondaryBrush");
+        content.Children.Add(locationSummary);
+        var warningText = PageFactory.Text(destinationWarning ?? "", 12, false, "OrangeBrush");
+        if (!string.IsNullOrWhiteSpace(destinationWarning)) content.Children.Add(warningText);
+        var routeRemovedText = PageFactory.Text("", 11, false, "TextSecondaryBrush");
+        var staleRouteCheck = new CheckBox
         {
-            PageFactory.Text($"Carpeta consultada: {folder}", 11, false, "TextSecondaryBrush"),
-            archives.Count == 0 ? PageFactory.Text("No se encontraron copias locales aquí. Puedes examinar otra ubicación.", 12, false, "TextSecondaryBrush") : list
-        } };
-        var dialog = new ContentDialog
+            Content = PageFactory.Text($"Quitar de Ajustes la ruta inexistente: {staleConfiguredFolder}", 11, false, "RedBrush"),
+            IsChecked = false,
+            Foreground = PageFactory.Brush("RedBrush"),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var removeConfiguredRoute = false;
+        ContentDialog dialog = null!;
+        var removeRouteButton = PageFactory.Secondary("Eliminar ruta marcada", (_, _) =>
+        {
+            if (staleRouteCheck.IsChecked == true)
+            {
+                removeConfiguredRoute = true;
+                dialog?.Hide();
+            }
+        });
+        removeRouteButton.IsEnabled = false;
+        var staleRoutePanel = new StackPanel { Spacing = 5, Margin = new Thickness(0, 2, 0, 4) };
+        staleRoutePanel.Children.Add(staleRouteCheck);
+        staleRoutePanel.Children.Add(removeRouteButton);
+        if (!string.IsNullOrWhiteSpace(staleConfiguredFolder)) content.Children.Add(staleRoutePanel);
+        content.Children.Add(routeRemovedText);
+        if (archives.Count == 0)
+            content.Children.Add(PageFactory.Text("No hay copias en estas ubicaciones. Puedes buscar un ZIP o .backup en otra carpeta.", 12, false, "TextSecondaryBrush"));
+        else
+            content.Children.Add(list);
+        var archiveBrowseStatus = PageFactory.Text("", 11, false, "RedBrush");
+        string? browsedArchive = null;
+        dialog = new ContentDialog
         {
             Title = "Copias locales",
             Content = content,
             PrimaryButtonText = "Seleccionar copia",
-            SecondaryButtonText = "Examinar archivo…",
+            IsPrimaryButtonEnabled = false,
             CloseButtonText = "Cancelar",
-            DefaultButton = ContentDialogButton.Primary,
+            DefaultButton = archives.Count == 0 ? ContentDialogButton.Close : ContentDialogButton.Primary,
             RequestedTheme = MainWindow.ActiveTheme,
             XamlRoot = XamlRoot
         };
-        var result = await dialog.PrepareForLanguage().ShowAsync();
+        staleRouteCheck.Checked += (_, _) => removeRouteButton.IsEnabled = true;
+        staleRouteCheck.Unchecked += (_, _) => removeRouteButton.IsEnabled = false;
+        list.SelectionChanged += (_, _) => dialog.IsPrimaryButtonEnabled = list.SelectedItem is ListViewItem { Tag: string };
+        var browseFileButton = PageFactory.Secondary("Examinar otra ubicación…", async (_, _) =>
+        {
+            archiveBrowseStatus.Text = "";
+            try
+            {
+                var selected = (await PageFactory.PickFilesAsync(_window)).FirstOrDefault();
+                if (selected is null) return;
+                browsedArchive = selected;
+                dialog.Hide();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                archiveBrowseStatus.Text = $"No se pudo seleccionar la copia: {ex.Message}";
+            }
+        });
+        // Keep this fallback visible even when the scanned folders contain copies;
+        // the user may be looking for an archive in a different location.
+        content.Children.Add(browseFileButton);
+        content.Children.Add(archiveBrowseStatus);
+        var reviewTasks = false;
+        if (missingTasks is { Count: > 0 })
+        {
+            var issuePanel = new StackPanel { Spacing = 5, Margin = new Thickness(0, 8, 0, 0) };
+            issuePanel.Children.Add(PageFactory.Text($"Incidencias: {missingTasks.Count} tarea(s) sin copias encontradas.", 12, true, "RedBrush"));
+            var reviewButton = PageFactory.Secondary("Revisar tareas con incidencias…", (_, _) =>
+            {
+                reviewTasks = true;
+                dialog.Hide();
+            });
+            issuePanel.Children.Add(reviewButton);
+            content.Children.Add(issuePanel);
+        }
+        ContentDialogResult result;
+        while (true)
+        {
+            reviewTasks = false;
+            removeConfiguredRoute = false;
+            result = await dialog.PrepareForLanguage().ShowAsync();
+            if (browsedArchive is not null) return browsedArchive;
+            if (removeConfiguredRoute && !string.IsNullOrWhiteSpace(staleConfiguredFolder))
+            {
+                var confirmRoute = new ContentDialog
+                {
+                    Title = "Eliminar ruta incorrecta",
+                    Content = $"Se quitará de Ajustes la ruta local «{staleConfiguredFolder}». Las tareas y los archivos de copia no se modificarán.",
+                    PrimaryButtonText = "Eliminar ruta",
+                    CloseButtonText = "Volver",
+                    DefaultButton = ContentDialogButton.Close,
+                    RequestedTheme = MainWindow.ActiveTheme,
+                    XamlRoot = XamlRoot
+                };
+                if (await confirmRoute.PrepareForLanguage().ShowAsync() == ContentDialogResult.Primary)
+                {
+                    try
+                    {
+                        // An empty value means there is no configured local destination;
+                        // removing the JSON key would restore the default Documents path.
+                        Preferences.Set("Destination.Local", "");
+                        staleRoutePanel.Visibility = Visibility.Collapsed;
+                        routeRemovedText.Text = "Se quitó la ruta local incorrecta de Ajustes.";
+                        var remainingWarnings = (unavailableFolders ?? Array.Empty<string>())
+                            .Where(item => !item.StartsWith(staleConfiguredFolder, StringComparison.OrdinalIgnoreCase)).ToArray();
+                        warningText.Text = remainingWarnings.Length > 0
+                            ? $"No se encontraron algunas carpetas configuradas: {string.Join("; ", remainingWarnings)}"
+                            : "";
+                        warningText.Visibility = remainingWarnings.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+                        locationSummary.Text = $"Ubicaciones consultadas: {folder}";
+                        staleRouteCheck.IsChecked = false;
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                    {
+                        routeRemovedText.Text = $"No se pudo actualizar la configuración: {ex.Message}";
+                        staleRouteCheck.IsChecked = false;
+                    }
+                }
+                continue;
+            }
+            if (reviewTasks && missingTasks is not null)
+            {
+                if (await ShowUnavailableTasksDialogAsync(missingTasks)) return null;
+                continue;
+            }
+            break;
+        }
+
         if (result == ContentDialogResult.Primary)
         {
             if (list.SelectedItem is ListViewItem { Tag: string path }) return path;
             _status.Text = "Selecciona una copia local de la lista.";
             return null;
         }
-        if (result != ContentDialogResult.Secondary) return null;
-        try { return (await PageFactory.PickFilesAsync(_window)).FirstOrDefault(); }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        return null;
+    }
+
+    private async Task<bool> ShowUnavailableTasksDialogAsync(IReadOnlyList<UnavailableBackupTask> missingTasks)
+    {
+        var checks = new List<CheckBox>();
+        var list = new ListView
         {
-            _status.Text = $"No se pudo seleccionar la copia: {ex.Message}";
-            await new ContentDialog { Title = "No se pudo abrir el selector de archivos", Content = ex.Message, CloseButtonText = "Cerrar", RequestedTheme = MainWindow.ActiveTheme, XamlRoot = XamlRoot }.PrepareForLanguage().ShowAsync();
-            return null;
+            SelectionMode = ListViewSelectionMode.None,
+            MinHeight = Math.Min(4, missingTasks.Count) * 44,
+            MaxHeight = 240
+        };
+        foreach (var missing in missingTasks)
+        {
+            var check = new CheckBox
+            {
+                Tag = missing.Task.Id,
+                Content = PageFactory.Text($"{missing.Task.Name} · {missing.DestinationSummary}", 11, false, "RedBrush"),
+                Foreground = PageFactory.Brush("RedBrush"),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            checks.Add(check);
+            list.Items.Add(new ListViewItem { Content = check, Padding = new Thickness(4, 2, 4, 2) });
         }
+        var dialog = new ContentDialog
+        {
+            Title = "Tareas sin copias encontradas",
+            Content = new StackPanel
+            {
+                Spacing = 10,
+                Children =
+                {
+                    PageFactory.Text("No se encontró ningún archivo de copia para estas tareas. Puede que se haya borrado o movido la carpeta, o que la unidad esté desconectada. Selecciona solo las tareas que quieras quitar.", 12, false, "RedBrush"),
+                    list,
+                    PageFactory.Text("Al eliminarlas se quitarán del JSON de YBackup y del Programador de tareas de Windows. Los archivos que queden en otras carpetas no se borrarán.", 11, false, "TextSecondaryBrush")
+                }
+            },
+            PrimaryButtonText = "Eliminar seleccionadas",
+            IsPrimaryButtonEnabled = false,
+            CloseButtonText = "Volver",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = MainWindow.ActiveTheme,
+            XamlRoot = XamlRoot
+        };
+        foreach (var check in checks)
+            check.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = checks.Any(item => item.IsChecked == true);
+        foreach (var check in checks)
+            check.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = checks.Any(item => item.IsChecked == true);
+        if (await dialog.PrepareForLanguage().ShowAsync() != ContentDialogResult.Primary) return false;
+        var tasksToRemove = checks.Where(check => check.IsChecked == true && check.Tag is Guid).Select(check => (Guid)check.Tag!).ToArray();
+        if (tasksToRemove.Length == 0) return false;
+        var confirm = new ContentDialog
+        {
+            Title = "Confirmar eliminación",
+            Content = $"Se quitarán {tasksToRemove.Length} tarea(s) del JSON y del Programador de tareas de Windows. No se borrarán archivos de copia.",
+            PrimaryButtonText = "Eliminar tareas",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Close,
+            RequestedTheme = MainWindow.ActiveTheme,
+            XamlRoot = XamlRoot
+        };
+        if (await confirm.PrepareForLanguage().ShowAsync() != ContentDialogResult.Primary) return false;
+        var errors = new List<string>();
+        foreach (var id in tasksToRemove)
+        {
+            try { ScheduleService.RemoveBackup(id); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                errors.Add(ex.Message);
+            }
+        }
+        _status.Text = errors.Count == 0
+            ? $"Se eliminaron {tasksToRemove.Length} tarea(s). Vuelve a abrir la lista para actualizarla."
+            : $"No se pudieron eliminar todas las tareas: {string.Join("; ", errors)}";
+        return errors.Count == 0;
+    }
+
+    private static IReadOnlyList<string> GetLocalTaskDestinations(BackupRequest request)
+    {
+        var destinations = new List<string>();
+        if (request.DestinationProvider == BackupDestinationProvider.Local && !string.IsNullOrWhiteSpace(request.Destination))
+            destinations.Add(request.Destination);
+        if (request.AdditionalDestinations is not null)
+            destinations.AddRange(request.AdditionalDestinations
+                .Where(target => target.Provider == BackupDestinationProvider.Local && !string.IsNullOrWhiteSpace(target.Destination))
+                .Select(target => target.Destination!));
+        return destinations.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    private static bool IsBackupArchive(string path) =>
+        path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".backup", StringComparison.OrdinalIgnoreCase);
+
+    private static bool HasTaskArchive(ScheduledBackup task, string destination, IReadOnlyList<string> folders, IReadOnlyList<string> archives)
+    {
+        try
+        {
+            var fullDestination = Path.GetFullPath(destination);
+            if (LocalDestinationBinding.HasBinding(fullDestination))
+                fullDestination = LocalDestinationBinding.Resolve(fullDestination);
+            var actualFolder = folders.FirstOrDefault(folder => string.Equals(Path.GetFullPath(folder), fullDestination, StringComparison.OrdinalIgnoreCase));
+            if (actualFolder is null) return false;
+            var safeName = string.Concat(task.Request.Name.Split(Path.GetInvalidFileNameChars())).Trim();
+            if (safeName.Length == 0) safeName = "Copia";
+            return archives.Any(path => string.Equals(Path.GetDirectoryName(path), actualFolder, StringComparison.OrdinalIgnoreCase) &&
+                Path.GetFileName(path).StartsWith(safeName + "-", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return false; }
     }
 
     private ContentDialog CreateProgressDialog(string title, string message)

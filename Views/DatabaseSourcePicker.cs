@@ -1,5 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using System.Globalization;
+using Microsoft.Data.SqlClient;
+using MySqlConnector;
 using YBackup.Services;
 
 namespace YBackup.Views;
@@ -9,12 +12,14 @@ public sealed class DatabaseSourcePicker : StackPanel
 {
     private readonly DatabaseEngine _engine;
     private readonly TextBox _server;
+    private readonly TextBox _port;
+    private readonly TextBox _connectionString;
+    private readonly CheckBox _useConnectionString;
     private readonly ComboBox? _sqlAuthentication;
-    private readonly TextBox? _sqlUser;
-    private readonly PasswordBox? _sqlPassword;
-    private FrameworkElement? _sqlUserField;
-    private FrameworkElement? _sqlPasswordField;
-    private Border? _databaseListSpacer;
+    private readonly TextBox _user;
+    private readonly PasswordBox _password;
+    private readonly StackPanel _connectionFields = new() { Spacing = 8 };
+    private readonly Border _connectionArea = new();
     private readonly StackPanel _choices = new() { Spacing = 2 };
     private readonly StackPanel _selectionsPanel = new() { Spacing = 4 };
     private readonly TextBlock _status = PageFactory.Text("Carga las bases y marca las que quieres incluir.", 10, false, "TextSecondaryBrush");
@@ -23,7 +28,12 @@ public sealed class DatabaseSourcePicker : StackPanel
     private readonly Button _loadButton;
     private readonly Button _addButton;
     private string? _loadedConnection;
+    private bool _changingMode;
+    private string? _originalConnection;
+    private ConnectionFields? _originalFields;
     private readonly Action? _selectionChanged;
+
+    private sealed record ConnectionFields(string Server, string Port, string User, string Password, bool Integrated);
 
     public DatabaseSourcePicker(DatabaseEngine engine, Action? selectionChanged = null)
     {
@@ -32,37 +42,47 @@ public sealed class DatabaseSourcePicker : StackPanel
         _selectionChanged = selectionChanged;
         Spacing = 8;
         Children.Add(PageFactory.Text(engine == DatabaseEngine.SqlServer ? "SQL Server" : "MySQL / MariaDB", 15, true));
-        _server = PageFactory.Input(engine == DatabaseEngine.SqlServer ? "Servidor\\Instancia o cadena de conexión" : "Server=localhost;User ID=…;Password=…");
-        var connectionRow = new Grid { ColumnSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
-        connectionRow.Children.Add(_server);
-        _loadButton = PageFactory.Secondary("Cargar bases", LoadDatabases_Click);
-        Grid.SetColumn(_loadButton, 1);
-        connectionRow.Children.Add(_loadButton);
-        Children.Add(PageFactory.Field("SERVIDOR / CONEXIÓN", connectionRow));
-        if (engine == DatabaseEngine.MySql)
-        {
-            _databaseListSpacer = new Border { Height = 0 };
-            Children.Add(_databaseListSpacer);
-        }
-
+        _useConnectionString = new CheckBox { Content = "Usar cadena de conexión", MinWidth = 0 };
+        _connectionString = PageFactory.Input(engine == DatabaseEngine.SqlServer ? "Server=…;Integrated Security=True" : "Server=…;User ID=…;Password=…");
+        _server = PageFactory.Input(engine == DatabaseEngine.SqlServer ? "Servidor o servidor\\Instancia" : "localhost");
+        _port = PageFactory.Input(engine == DatabaseEngine.SqlServer ? "1433" : "3306");
+        _port.InputScope = new Microsoft.UI.Xaml.Input.InputScope();
+        _port.InputScope.Names.Add(new Microsoft.UI.Xaml.Input.InputScopeName(Microsoft.UI.Xaml.Input.InputScopeNameValue.Number));
+        _user = PageFactory.Input("");
+        _password = new PasswordBox { MinWidth = 0 };
+        _server.MinWidth = _port.MinWidth = _user.MinWidth = _connectionString.MinWidth = 0;
+        var chainField = PageFactory.Field("CADENA DE CONEXIÓN", _connectionString);
+        var fields = new StackPanel { Spacing = 8 };
+        fields.Children.Add(FieldPair(PageFactory.Field("SERVIDOR", _server), PageFactory.Field("PUERTO", _port), 2));
         if (engine == DatabaseEngine.SqlServer)
         {
             _sqlAuthentication = PageFactory.Combo("Autenticación de Windows", "Autenticación de SQL Server");
-            _sqlUser = PageFactory.Input("Usuario de SQL Server");
-            _sqlPassword = new PasswordBox { PlaceholderText = "Contraseña de SQL Server" };
-            Children.Add(PageFactory.Field("AUTENTICACIÓN", _sqlAuthentication));
-            var credentials = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-            var userField = PageFactory.Field("USUARIO", _sqlUser);
-            _sqlUserField = userField;
-            credentials.Children.Add(userField);
-            var password = PageFactory.Field("CONTRASEÑA", _sqlPassword);
-            _sqlPasswordField = password;
-            Grid.SetColumn(password, 1);
-            credentials.Children.Add(password);
-            Children.Add(credentials);
-            _sqlAuthentication.SelectionChanged += (_, _) => UpdateSqlAuthenticationFields();
-            UpdateSqlAuthenticationFields();
+            fields.Children.Add(PageFactory.Field("AUTENTICACIÓN", _sqlAuthentication));
         }
+        var credentials = FieldPair(PageFactory.Field("USUARIO", _user), PageFactory.Field("CONTRASEÑA", _password));
+        fields.Children.Add(credentials);
+        _loadButton = PageFactory.Secondary("Cargar bases", LoadDatabases_Click);
+        _connectionFields.Children.Add(_useConnectionString);
+        _connectionFields.Children.Add(chainField);
+        _connectionFields.Children.Add(fields);
+        _connectionFields.Children.Add(_loadButton);
+        _connectionArea.Child = _connectionFields;
+        _connectionFields.VerticalAlignment = VerticalAlignment.Top;
+        Children.Add(_connectionArea);
+
+        void UpdateConnectionMode()
+        {
+            var useChain = _useConnectionString.IsChecked == true;
+            chainField.Visibility = useChain ? Visibility.Visible : Visibility.Collapsed;
+            fields.Visibility = useChain ? Visibility.Collapsed : Visibility.Visible;
+            credentials.Visibility = _sqlAuthentication is null || _sqlAuthentication.SelectedIndex == 1
+                ? Visibility.Visible : Visibility.Collapsed;
+            UpdateAddButton();
+        }
+        _useConnectionString.Checked += (_, _) => { SwitchConnectionMode(true); UpdateConnectionMode(); };
+        _useConnectionString.Unchecked += (_, _) => { SwitchConnectionMode(false); UpdateConnectionMode(); };
+        if (_sqlAuthentication is not null) _sqlAuthentication.SelectionChanged += (_, _) => UpdateConnectionMode();
+        UpdateConnectionMode();
 
         Children.Add(PageFactory.Label("BASES DE DATOS (PUEDES MARCAR VARIAS)"));
         var scroll = new ScrollViewer
@@ -71,8 +91,8 @@ public sealed class DatabaseSourcePicker : StackPanel
             // Keep four complete 36px rows visible. Additional results use
             // this inner scroll so database lists don't make the backup
             // column taller than its summary column.
-            Height = 144,
-            MaxHeight = 144,
+            Height = 150,
+            MaxHeight = 150,
             Padding = new Thickness(0, 0, 16, 0),
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Enabled,
@@ -88,24 +108,34 @@ public sealed class DatabaseSourcePicker : StackPanel
         Children.Add(_status);
         Children.Add(_selectionsPanel);
         _server.TextChanged += (_, _) => UpdateAddButton();
+        _port.TextChanged += (_, _) => UpdateAddButton();
+        _user.TextChanged += (_, _) => UpdateAddButton();
+        _password.PasswordChanged += (_, _) => UpdateAddButton();
+        _connectionString.TextChanged += (_, _) => UpdateAddButton();
         UpdateSelectionsPanel();
     }
 
     public bool HasCheckedDatabases => _checks.Any(check => check.IsChecked == true);
     public bool HasSelections => _selections.Count > 0 || HasCheckedDatabases;
-    public bool HasStaleSelection => HasCheckedDatabases && !string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.OrdinalIgnoreCase);
+    public bool HasStaleSelection => HasCheckedDatabases && !string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.Ordinal);
     public IReadOnlyList<DatabaseBackupSelection> Selections => BuildSelections();
-    public bool UsesSqlAuthentication => _sqlAuthentication?.SelectedIndex == 1;
-    public event Action<bool>? SqlAuthenticationModeChanged;
-
-    public void SetDatabaseListSpacer(bool sqlAuthenticationEnabled)
+    internal void AlignDatabaseListWith(DatabaseSourcePicker other, Grid layout)
     {
-        if (_databaseListSpacer is not null)
-            // Keep the database-list bottoms aligned with SQL Server while
-            // reducing the blank space above MySQL / MariaDB's list.
-            // In the side-by-side task form, the MySQL list label was sitting
-            // about 20 DIPs above SQL Server's list label.
-            _databaseListSpacer.Height = sqlAuthenticationEnabled ? 121 : 63;
+        void Align()
+        {
+            var height = Grid.GetRow(other) == 0 ? Math.Max(_connectionFields.ActualHeight, other._connectionFields.ActualHeight) : 0;
+            _connectionArea.MinHeight = other._connectionArea.MinHeight = height;
+        }
+        _connectionFields.SizeChanged += (_, _) => Align();
+        other._connectionFields.SizeChanged += (_, _) => Align();
+        layout.SizeChanged += (_, _) =>
+        {
+            var stacked = layout.ActualWidth < 560;
+            layout.ColumnDefinitions[1].Width = stacked ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+            Grid.SetColumn(other, stacked ? 0 : 1);
+            Grid.SetRow(other, stacked ? 1 : 0);
+            Align();
+        };
     }
 
     public bool HasUnaddedCheckedDatabases => HasCheckedDatabases;
@@ -113,15 +143,25 @@ public sealed class DatabaseSourcePicker : StackPanel
     public void Clear()
     {
         _selections.Clear();
-        _server.Text = string.Empty;
-        if (_sqlAuthentication is not null) _sqlAuthentication.SelectedIndex = 0;
-        if (_sqlUser is not null) _sqlUser.Text = string.Empty;
-        if (_sqlPassword is not null) _sqlPassword.Password = string.Empty;
+        ResetConnection();
         _choices.Children.Clear();
         _checks.Clear();
         _loadedConnection = null;
         _status.Text = "Carga las bases y marca las que quieres incluir.";
         UpdateSelectionsPanel();
+    }
+
+    private void ResetConnection()
+    {
+        SetConnectionMode(false);
+        _originalConnection = null;
+        _originalFields = null;
+        _connectionString.Text = string.Empty;
+        _server.Text = string.Empty;
+        _port.Text = string.Empty;
+        _user.Text = string.Empty;
+        _password.Password = string.Empty;
+        if (_sqlAuthentication is not null) _sqlAuthentication.SelectedIndex = 0;
     }
 
     public void LoadSelections(IEnumerable<DatabaseBackupSelection> selections)
@@ -131,12 +171,14 @@ public sealed class DatabaseSourcePicker : StackPanel
         _choices.Children.Clear();
         _checks.Clear();
         _loadedConnection = null;
+        ResetConnection();
         if (_selections.Count > 0)
         {
             var first = _selections[0];
-            SetConnection(first.ConnectionString);
+            _connectionString.Text = first.ConnectionString;
+            SetConnectionMode(true);
             PopulateChoices(first.DatabaseNames, first.DatabaseNames);
-            _loadedConnection = BuildConnectionString();
+            _loadedConnection = first.ConnectionString.Trim();
             _status.Text = "Selección guardada. Puedes cargar otra conexión de este motor y añadir más bases.";
         }
         else _status.Text = "Carga las bases y marca las que quieres incluir.";
@@ -145,7 +187,6 @@ public sealed class DatabaseSourcePicker : StackPanel
 
     private async void LoadDatabases_Click(object sender, RoutedEventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(_server.Text)) { _status.Text = "Indica el servidor o la cadena de conexión."; return; }
         string connection;
         try { connection = BuildConnectionString(); }
         catch (Exception ex) when (ex is ArgumentException or FormatException) { _status.Text = $"La conexión no es válida: {ex.Message}"; return; }
@@ -155,7 +196,7 @@ public sealed class DatabaseSourcePicker : StackPanel
         try
         {
             var databases = await DatabaseBackupService.ListDatabasesAsync(_engine, connection);
-            var previous = _selections.FirstOrDefault(item => string.Equals(item.ConnectionString, connection, StringComparison.OrdinalIgnoreCase));
+            var previous = _selections.FirstOrDefault(item => string.Equals(item.ConnectionString, connection, StringComparison.Ordinal));
             PopulateChoices(databases, previous?.DatabaseNames ?? Array.Empty<string>());
             _loadedConnection = connection;
             _status.Text = databases.Count == 0 ? "No se encontraron bases disponibles con esa conexión." : $"{databases.Count} bases disponibles. Marca una o varias y añádelas.";
@@ -166,9 +207,22 @@ public sealed class DatabaseSourcePicker : StackPanel
             _choices.Children.Clear();
             _checks.Clear();
             _loadedConnection = null;
-            _status.Text = $"No se pudieron cargar las bases. Comprueba el servidor y las credenciales. {ex.Message}";
+            _status.Text = FormatConnectionError(ex);
         }
         finally { _loadButton.IsEnabled = true; UpdateAddButton(); }
+    }
+
+    private string FormatConnectionError(Exception exception)
+    {
+        if (_engine == DatabaseEngine.SqlServer && exception is SqlException sqlError &&
+            sqlError.Number == 18456)
+        {
+            return _sqlAuthentication?.SelectedIndex == 0
+                ? $"SQL Server rechazó la autenticación de Windows de «{Environment.UserDomainName}\\{Environment.UserName}». Comprueba que esa cuenta tenga acceso al servidor y que la instancia admita conexiones con autenticación de Windows. {sqlError.Message}"
+                : "SQL Server rechazó la autenticación de SQL Server. Indica un usuario y una contraseña válidos y comprueba que la instancia admita autenticación de SQL Server (modo mixto). " + sqlError.Message;
+        }
+
+        return $"No se pudieron cargar las bases. Comprueba el servidor, la instancia, el puerto y el método de autenticación. {exception.Message}";
     }
 
     private void PopulateChoices(IReadOnlyList<string> databases, IReadOnlyList<string> selected)
@@ -189,14 +243,14 @@ public sealed class DatabaseSourcePicker : StackPanel
 
     private void AddSelectedDatabases_Click(object sender, RoutedEventArgs e)
     {
-        if (!string.Equals(_loadedConnection, BuildConnectionString(), StringComparison.OrdinalIgnoreCase))
+        if (!string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.Ordinal))
         {
             _status.Text = "La conexión ha cambiado. Pulsa «Cargar bases» antes de añadir la selección.";
             return;
         }
         var names = _checks.Where(check => check.IsChecked == true).Select(check => check.Tag?.ToString()).Where(name => !string.IsNullOrWhiteSpace(name)).Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (names.Length == 0) return;
-        var index = _selections.FindIndex(item => string.Equals(item.ConnectionString, _loadedConnection, StringComparison.OrdinalIgnoreCase));
+        var index = _selections.FindIndex(item => string.Equals(item.ConnectionString, _loadedConnection, StringComparison.Ordinal));
         if (index >= 0) _selections[index] = _selections[index] with { DatabaseNames = names };
         else _selections.Add(new DatabaseBackupSelection(_engine, _loadedConnection!, names));
         _status.Text = $"Añadidas {names.Length} bases de {_engine}.";
@@ -209,7 +263,7 @@ public sealed class DatabaseSourcePicker : StackPanel
         if (sender is not Button { Tag: int index } || index < 0 || index >= _selections.Count) return;
         var removed = _selections[index];
         _selections.RemoveAt(index);
-        if (string.Equals(_loadedConnection, removed.ConnectionString, StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(_loadedConnection, removed.ConnectionString, StringComparison.Ordinal))
         {
             foreach (var check in _checks) check.IsChecked = false;
         }
@@ -220,10 +274,10 @@ public sealed class DatabaseSourcePicker : StackPanel
     private IReadOnlyList<DatabaseBackupSelection> BuildSelections()
     {
         var result = _selections.ToList();
-        if (HasCheckedDatabases && string.Equals(_loadedConnection, BuildConnectionString(), StringComparison.OrdinalIgnoreCase))
+        if (HasCheckedDatabases && string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.Ordinal))
         {
             var names = _checks.Where(check => check.IsChecked == true).Select(check => check.Tag?.ToString()).Where(name => !string.IsNullOrWhiteSpace(name)).Cast<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var index = result.FindIndex(item => string.Equals(item.ConnectionString, _loadedConnection, StringComparison.OrdinalIgnoreCase));
+            var index = result.FindIndex(item => string.Equals(item.ConnectionString, _loadedConnection, StringComparison.Ordinal));
             var selection = new DatabaseBackupSelection(_engine, _loadedConnection!, names);
             if (index >= 0) result[index] = selection; else result.Add(selection);
         }
@@ -250,7 +304,7 @@ public sealed class DatabaseSourcePicker : StackPanel
     private void UpdateAddButton()
     {
         if (_addButton is null) return;
-        _addButton.IsEnabled = HasCheckedDatabases && !string.IsNullOrWhiteSpace(_server.Text) && string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.OrdinalIgnoreCase);
+        _addButton.IsEnabled = _loadButton.IsEnabled && HasCheckedDatabases && string.Equals(_loadedConnection, SafeBuildConnection(), StringComparison.Ordinal);
     }
 
     private string? SafeBuildConnection()
@@ -261,53 +315,153 @@ public sealed class DatabaseSourcePicker : StackPanel
 
     private string BuildConnectionString()
     {
-        if (_engine == DatabaseEngine.MySql) return _server.Text.Trim();
-        var raw = _server.Text.Trim();
-        if (raw.Contains('=')) return raw;
-        var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder
+        if (_useConnectionString.IsChecked == true)
         {
-            DataSource = raw,
-            InitialCatalog = "master",
-            TrustServerCertificate = true
-        };
-        if (_sqlAuthentication?.SelectedIndex == 1)
-        {
-            builder.IntegratedSecurity = false;
-            builder.UserID = _sqlUser?.Text.Trim() ?? string.Empty;
-            builder.Password = _sqlPassword?.Password ?? string.Empty;
+            var connection = _connectionString.Text.Trim();
+            if (connection.Length == 0) throw new ArgumentException("Indica la cadena de conexión.");
+            return connection;
         }
-        else builder.IntegratedSecurity = true;
-        return builder.ConnectionString;
+
+        return BuildFieldsConnection(requireComplete: true);
     }
 
-    private void SetConnection(string connectionString)
+    private void SetConnectionMode(bool useChain)
     {
-        if (_engine == DatabaseEngine.MySql) { _server.Text = connectionString; return; }
-        var builder = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(connectionString);
-        _server.Text = builder.DataSource;
-        if (builder.IntegratedSecurity)
+        _changingMode = true;
+        try { _useConnectionString.IsChecked = useChain; }
+        finally { _changingMode = false; }
+    }
+
+    private void SwitchConnectionMode(bool useChain)
+    {
+        if (_changingMode) return;
+        try
         {
-            _sqlAuthentication!.SelectedIndex = 0;
-            _sqlUser!.Text = string.Empty;
-            _sqlPassword!.Password = string.Empty;
+            if (useChain)
+                _connectionString.Text = BuildFieldsConnection(requireComplete: false);
+            else
+                PopulateConnectionFields();
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+        {
+            SetConnectionMode(!useChain);
+            _status.Text = useChain ? LocalizationService.Translate(ex.Message)
+                : LocalizationService.Translate("Revisa la cadena de conexión antes de pasar a los campos.");
+        }
+    }
+
+    private ConnectionFields ReadConnectionFields() =>
+        new(_server.Text.Trim(), _port.Text.Trim(), _user.Text, _password.Password, _sqlAuthentication?.SelectedIndex == 0);
+
+    private void PopulateConnectionFields()
+    {
+        var connection = _connectionString.Text.Trim();
+        ConnectionFields fields;
+        if (connection.Length == 0)
+        {
+            fields = new("", "", "", "", _engine == DatabaseEngine.SqlServer);
+        }
+        else if (_engine == DatabaseEngine.MySql)
+        {
+            var builder = new MySqlConnectionStringBuilder(connection);
+            var port = builder.ShouldSerialize("Port") ? builder.Port.ToString(CultureInfo.InvariantCulture) : "";
+            fields = new(builder.Server, port, builder.UserID, builder.Password, false);
         }
         else
         {
-            _sqlAuthentication!.SelectedIndex = 1;
-            _sqlUser!.Text = builder.UserID;
-            _sqlPassword!.Password = builder.Password;
+            var builder = new SqlConnectionStringBuilder(connection);
+            var server = builder.DataSource;
+            var port = "";
+            var comma = server.LastIndexOf(',');
+            if (comma >= 0 && ushort.TryParse(server.AsSpan(comma + 1).Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var portNumber) && portNumber != 0)
+            {
+                port = portNumber.ToString(CultureInfo.InvariantCulture);
+                server = server[..comma].TrimEnd();
+                if (server.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) server = server[4..];
+            }
+            fields = new(server, port, builder.UserID, builder.Password, builder.IntegratedSecurity);
         }
+
+        _server.Text = fields.Server;
+        _port.Text = fields.Port;
+        _user.Text = fields.User;
+        _password.Password = fields.Password;
+        if (_sqlAuthentication is not null) _sqlAuthentication.SelectedIndex = fields.Integrated ? 0 : 1;
+        _originalConnection = connection.Length == 0 ? null : connection;
+        _originalFields = ReadConnectionFields();
     }
 
-    private void UpdateSqlAuthenticationFields()
+    private string BuildFieldsConnection(bool requireComplete)
     {
-        var visible = _sqlAuthentication?.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
-        if (_sqlUser is not null) _sqlUser.Visibility = visible;
-        if (_sqlPassword is not null) _sqlPassword.Visibility = visible;
-        if (_sqlUserField is not null) _sqlUserField.Visibility = visible;
-        if (_sqlPasswordField is not null) _sqlPasswordField.Visibility = visible;
-        SqlAuthenticationModeChanged?.Invoke(UsesSqlAuthentication);
-        UpdateAddButton();
+        var fields = ReadConnectionFields();
+        var original = _originalFields;
+        if (_originalConnection is not null && fields == original) return _originalConnection;
+        var user = fields.User.Trim();
+        if (requireComplete && fields.Server.Length == 0) throw new ArgumentException("Indica el servidor.");
+        if (requireComplete && !fields.Integrated && user.Length == 0) throw new ArgumentException("Indica el usuario.");
+        if (!requireComplete && _originalConnection is null && fields is { Server.Length: 0, Port.Length: 0, User.Length: 0, Password.Length: 0 }
+            && fields.Integrated == (_engine == DatabaseEngine.SqlServer)) return "";
+
+        ushort port = 0;
+        if (fields.Port.Length > 0 && (!ushort.TryParse(fields.Port, NumberStyles.None, CultureInfo.InvariantCulture, out port) || port == 0))
+            throw new ArgumentException("El puerto debe estar entre 1 y 65535.");
+
+        if (_engine == DatabaseEngine.MySql)
+        {
+            var mySql = _originalConnection is null ? new MySqlConnectionStringBuilder() : new MySqlConnectionStringBuilder(_originalConnection);
+            if (fields.Server != original?.Server) mySql.Server = fields.Server;
+            if (fields.User != original?.User) mySql.UserID = user;
+            if (fields.Password != original?.Password) mySql.Password = fields.Password;
+            if (fields.Port != original?.Port)
+            {
+                if (port != 0) mySql.Port = port;
+                else mySql.Remove("Port");
+            }
+            return mySql.ConnectionString;
+        }
+
+        var sql = _originalConnection is null
+            ? new SqlConnectionStringBuilder { InitialCatalog = "master", TrustServerCertificate = true }
+            : new SqlConnectionStringBuilder(_originalConnection);
+        if (fields.Server != original?.Server || fields.Port != original?.Port)
+        {
+            var server = fields.Server;
+            if (port != 0)
+            {
+                var instanceSeparator = server.IndexOf('\\');
+                if (instanceSeparator >= 0) server = server[..instanceSeparator];
+                if (!server.StartsWith("tcp:", StringComparison.OrdinalIgnoreCase)) server = "tcp:" + server;
+                sql.DataSource = $"{server},{port.ToString(CultureInfo.InvariantCulture)}";
+            }
+            else sql.DataSource = server;
+        }
+        if (fields.Integrated != original?.Integrated)
+        {
+            sql.IntegratedSecurity = fields.Integrated;
+            sql.Remove("Authentication");
+            if (fields.Integrated)
+            {
+                sql.Remove("User ID");
+                sql.Remove("Password");
+            }
+        }
+        if (!fields.Integrated)
+        {
+            if (fields.User != original?.User || original?.Integrated == true) sql.UserID = user;
+            if (fields.Password != original?.Password || original?.Integrated == true) sql.Password = fields.Password;
+        }
+        return sql.ConnectionString;
+    }
+
+    private static Grid FieldPair(FrameworkElement left, FrameworkElement right, int leftWeight = 1)
+    {
+        var pair = new Grid { ColumnSpacing = 8 };
+        pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(leftWeight, GridUnitType.Star) });
+        pair.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        pair.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        pair.Children.Add(right);
+        return pair;
     }
 
     private string GetServerLabel(string connectionString)

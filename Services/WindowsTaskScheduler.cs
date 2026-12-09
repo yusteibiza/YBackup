@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text.Json;
 
@@ -81,7 +82,7 @@ public static class WindowsTaskScheduler
         return IsTaskRunning(id) && IsStopRequested(id);
     }
 
-    public static void Register(ScheduledBackup task, string windowsPassword)
+    public static void Register(ScheduledBackup task, string windowsPassword, bool saveConfig = true)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("El Programador de tareas solo está disponible en Windows.");
         if (string.IsNullOrEmpty(windowsPassword)) throw new InvalidOperationException("Para ejecutar una tarea aunque la cuenta no haya iniciado sesión, introduce la contraseña de Windows de esa cuenta.");
@@ -90,8 +91,8 @@ public static class WindowsTaskScheduler
             throw new FileNotFoundException("No se encontró YBackup.TaskRunner.exe junto a YBackup. Compila la distribución con Build.ps1 y ejecuta la aplicación desde la carpeta artifacts/<arquitectura>/<configuración>, donde ambos ejecutables se generan juntos.", executable);
         var user = string.IsNullOrWhiteSpace(task.RunAsUser) ? WindowsIdentity.GetCurrent().Name : task.RunAsUser;
         var configPath = GetConfigPath(task.Id);
-        var previousConfig = File.Exists(configPath) ? File.ReadAllBytes(configPath) : null;
-        SaveTaskConfig(task with { RunAsUser = user });
+        var previousConfig = saveConfig && File.Exists(configPath) ? File.ReadAllBytes(configPath) : null;
+        if (saveConfig) SaveTaskConfig(task with { RunAsUser = user });
         var anchorDate = task.CreatedAt == default ? DateTime.Now : task.CreatedAt.LocalDateTime;
         var startTime = TimeOnly.TryParse(task.Time, out var parsedTime) ? parsedTime : new TimeOnly(22, 0);
         anchorDate = anchorDate.Date + startTime.ToTimeSpan();
@@ -140,12 +141,17 @@ public static class WindowsTaskScheduler
         }
         catch (COMException ex)
         {
-            RestoreTaskConfig(configPath, previousConfig);
-            throw new InvalidOperationException($"Windows no pudo registrar la tarea para «{user}». Comprueba la contraseña y que la cuenta tenga permiso para iniciar sesión como tarea. Detalle: {ex.Message}", ex);
+            if (saveConfig) RestoreTaskConfig(configPath, previousConfig);
+            throw RegistrationException(task.Id, user, ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            if (saveConfig) RestoreTaskConfig(configPath, previousConfig);
+            throw RegistrationException(task.Id, user, ex);
         }
         catch
         {
-            RestoreTaskConfig(configPath, previousConfig);
+            if (saveConfig) RestoreTaskConfig(configPath, previousConfig);
             throw;
         }
         finally
@@ -153,6 +159,57 @@ public static class WindowsTaskScheduler
             foreach (var item in comObjects.AsEnumerable().Reverse()) if (Marshal.IsComObject(item)) Marshal.FinalReleaseComObject(item);
             if (service is not null && Marshal.IsComObject(service)) Marshal.FinalReleaseComObject(service);
         }
+    }
+
+    private static InvalidOperationException RegistrationException(Guid taskId, string user, Exception ex)
+    {
+        if (unchecked((uint)ex.HResult) == 0x80070005)
+            return new InvalidOperationException($"Windows denegó permiso para modificar la tarea programada «YBackup-{taskId:N}». La tarea ya puede existir con permisos de solo lectura para «{user}». Abre YBackup una vez como administrador para guardar los cambios, o pide a un administrador que conceda a tu cuenta permiso para modificar esa tarea en el Programador de tareas. Detalle: {ex.Message}", ex);
+
+        return new InvalidOperationException($"Windows no pudo registrar la tarea para «{user}». Comprueba la contraseña y que la cuenta tenga permiso para iniciar sesión como tarea. Detalle: {ex.Message}", ex);
+    }
+
+    public static void GrantTaskManagement(Guid taskId, string userSid)
+    {
+        var sid = new SecurityIdentifier(userSid);
+        object? service = null;
+        object? folder = null;
+        object? registeredTask = null;
+        try
+        {
+            var serviceType = Type.GetTypeFromProgID("Schedule.Service") ?? throw new InvalidOperationException("No está disponible el Programador de tareas de Windows.");
+            service = Activator.CreateInstance(serviceType) ?? throw new InvalidOperationException("No se pudo conectar con el Programador de tareas.");
+            dynamic scheduler = service;
+            scheduler.Connect();
+            folder = scheduler.GetFolder("\\");
+            dynamic taskFolder = folder;
+            registeredTask = taskFolder.GetTask(TaskNamePrefix + taskId.ToString("N"))
+                ?? throw new InvalidOperationException("La tarea programada ya no existe en Windows.");
+            dynamic task = registeredTask;
+            var descriptor = new RawSecurityDescriptor((string)task.GetSecurityDescriptor(4));
+            var acl = descriptor.DiscretionaryAcl ?? throw new InvalidOperationException("La tarea no tiene una lista de permisos modificable.");
+            var entries = acl.Cast<GenericAce>().ToList();
+            entries.Add(new CommonAce(AceFlags.None, AceQualifier.AccessAllowed, 0x1f019f, sid, false, null));
+            var ordered = entries.OrderBy(GetAceOrder).ToArray();
+            var canonicalAcl = new RawAcl(acl.Revision, ordered.Length);
+            for (var index = 0; index < ordered.Length; index++) canonicalAcl.InsertAce(index, ordered[index]);
+            var updated = new RawSecurityDescriptor(descriptor.ControlFlags, descriptor.Owner,
+                descriptor.Group, descriptor.SystemAcl, canonicalAcl);
+            task.SetSecurityDescriptor(updated.GetSddlForm(AccessControlSections.Access), 0);
+        }
+        finally
+        {
+            SafeRelease(registeredTask);
+            SafeRelease(folder);
+            SafeRelease(service);
+        }
+    }
+
+    private static int GetAceOrder(GenericAce ace)
+    {
+        var inherited = (ace.AceFlags & AceFlags.Inherited) != 0;
+        var denied = ace is QualifiedAce qualified && qualified.AceQualifier == AceQualifier.AccessDenied;
+        return (inherited ? 2 : 0) + (denied ? 0 : 1);
     }
 
     public static void SaveTaskConfig(ScheduledBackup task)
@@ -175,7 +232,7 @@ public static class WindowsTaskScheduler
         try { if (File.Exists(GetConfigPath(id))) File.Delete(GetConfigPath(id)); } catch (IOException) { }
     }
 
-    public static async Task RunAsync(Guid id, CancellationToken cancellationToken = default, bool manualRun = false)
+    public static async Task RunAsync(Guid id, CancellationToken cancellationToken = default, bool manualRun = false, Action<string>? progress = null)
     {
         using var taskLock = TryAcquireExecutionLock(id);
         if (taskLock is null)
@@ -206,8 +263,8 @@ public static class WindowsTaskScheduler
         int? fileCount = null;
         try
         {
-            var result = await RunCoreAsync(id, linkedCancellation.Token, manualRun, details);
-            outcome = result.Success ? "Correcta" : "Fallida";
+            var result = await RunCoreAsync(id, linkedCancellation.Token, manualRun, details, progress);
+            outcome = result.Success ? result.FileIssues.Count > 0 ? "Con avisos" : "Correcta" : "Fallida";
             summary = result.Message;
             outputPath = result.OutputPath;
             fileCount = result.FileCount;
@@ -243,7 +300,7 @@ public static class WindowsTaskScheduler
             }
             details.Append($"Resultado: {outcome}. Inicio: {started:dd/MM/yyyy HH:mm:ss}; fin: {finished:dd/MM/yyyy HH:mm:ss}; archivos: {fileCount?.ToString() ?? "sin dato"}. {summary}");
             ActivityLog.Add($"Tarea «{taskName}»: {outcome.ToLowerInvariant()}. Duración: {TimeSpan.FromSeconds(Math.Max(0, (finished - started).TotalSeconds)):hh\\:mm\\:ss}." +
-                (fileCount is int count ? $" Archivos procesados: {count:N0}." : "") + $" {summary}", outcome == "Fallida" ? "Error" : "Información", "Tarea programada", outputPath, detailsId);
+                (fileCount is int count ? $" Archivos procesados: {count:N0}." : "") + $" {summary}", outcome is "Fallida" or "Con avisos" ? "Error" : "Información", "Tarea programada", outputPath, detailsId);
         }
     }
 
@@ -298,7 +355,7 @@ public static class WindowsTaskScheduler
         }
     }
 
-    private static async Task<OperationResult> RunCoreAsync(Guid id, CancellationToken cancellationToken, bool manualRun, ExecutionDetailsLog details)
+    private static async Task<OperationResult> RunCoreAsync(Guid id, CancellationToken cancellationToken, bool manualRun, ExecutionDetailsLog details, Action<string>? progress)
     {
         var path = GetConfigPath(id);
         if (!File.Exists(path)) throw new FileNotFoundException("No se encontró la configuración de la tarea.", path);
@@ -321,6 +378,7 @@ public static class WindowsTaskScheduler
             executionResult = await BackupExecutionService.CreateAsync(request, line =>
             {
                 details.Append(line);
+                progress?.Invoke(line);
             }, cancellationToken);
             if (!executionResult.Success) throw new InvalidOperationException(executionResult.Message);
             succeeded = true;
@@ -351,7 +409,7 @@ public static class WindowsTaskScheduler
             if (request.SendEmailOnCompletion && !string.IsNullOrWhiteSpace(request.EmailRecipients))
             {
                 var name = taskConfig?.Name ?? request.Name;
-                var state = cancellationToken.IsCancellationRequested ? "Cancelada" : succeeded ? "Correcta" : "Fallida";
+                var state = cancellationToken.IsCancellationRequested ? "Cancelada" : succeeded ? executionResult?.FileIssues.Count > 0 ? "Con avisos" : "Correcta" : "Fallida";
                 var body = $"Tarea: {name}{Environment.NewLine}Resultado: {state}{Environment.NewLine}Inicio: {started:dd/MM/yyyy HH:mm:ss zzz}{Environment.NewLine}Fin: {DateTimeOffset.Now:dd/MM/yyyy HH:mm:ss zzz}{Environment.NewLine}Destino: {request.Destination}{Environment.NewLine}Detalle: {summary}";
                 try
                 {

@@ -129,7 +129,7 @@ public sealed class BackupPage : UserControl
         // adds 20 DIPs of padding and a 1-DIP border on each side.
         const double cardInsets = 42;
         const double leftStackGaps = 24;
-        var viewportHeight = Math.Max(120, rightColumn.ActualHeight - sourceCard.ActualHeight - sourceListCard.ActualHeight - leftStackGaps - cardInsets);
+        var viewportHeight = Math.Max(168, rightColumn.ActualHeight - sourceCard.ActualHeight - sourceListCard.ActualHeight - leftStackGaps - cardInsets);
         if (double.IsNaN(_databaseContentScroll.Height) || Math.Abs(_databaseContentScroll.Height - viewportHeight) > 1)
             _databaseContentScroll.Height = viewportHeight;
     }

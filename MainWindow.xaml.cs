@@ -1365,6 +1365,7 @@ public sealed partial class MainWindow : Window
         using var runDetails = new Services.ExecutionDetailsLog();
         Services.ActivityLog.Add($"Se inició la copia «{request.Name}».", "Información", "Copia", detailsId: runDetails.Id);
         runDetails.Append($"Inicio de la copia: {request.Name}");
+        var startedAt = DateTimeOffset.Now;
         var lastProgressUpdate = DateTime.UtcNow;
         var progressText = new TextBlock
         {
@@ -1374,6 +1375,12 @@ public sealed partial class MainWindow : Window
             Foreground = Brush("TextSecondaryBrush"),
             VerticalAlignment = VerticalAlignment.Center
         };
+        var elapsedText = PageFactory.Text("Tiempo transcurrido: 00:00:00", 12, true, "AccentBrush");
+        var currentItemText = PageFactory.Text("Archivo actual: —", 11, false, "TextSecondaryBrush");
+        var progressDetails = new StackPanel { Spacing = 8 };
+        progressDetails.Children.Add(progressText);
+        progressDetails.Children.Add(elapsedText);
+        progressDetails.Children.Add(currentItemText);
         var progressContent = new Grid
         {
             ColumnSpacing = 14,
@@ -1382,8 +1389,14 @@ public sealed partial class MainWindow : Window
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } }
         };
         progressContent.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, VerticalAlignment = VerticalAlignment.Center });
-        Grid.SetColumn(progressText, 1);
-        progressContent.Children.Add(progressText);
+        Grid.SetColumn(progressDetails, 1);
+        progressContent.Children.Add(progressDetails);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        timer.Tick += (_, _) =>
+        {
+            var elapsed = DateTimeOffset.Now - startedAt;
+            elapsedText.Text = $"Tiempo transcurrido: {(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        };
         var progressDialog = new ContentDialog
         {
             Title = "Copia en curso",
@@ -1404,6 +1417,7 @@ public sealed partial class MainWindow : Window
             }
         };
         var dialogShown = progressDialog.PrepareForLanguage().ShowAsync();
+        timer.Start();
         await Task.Yield();
         OperationResult result;
         try
@@ -1417,6 +1431,7 @@ public sealed partial class MainWindow : Window
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     progressText.Text = line;
+                    if (BackupProgressDisplay.CurrentItem(line) is { } item) currentItemText.Text = item;
                     pageProgress(line);
                 });
             }, cancellation.Token);
@@ -1430,6 +1445,7 @@ public sealed partial class MainWindow : Window
         {
             result = new(false, $"No se pudo completar la copia.\n{ex.Message}");
         }
+        timer.Stop();
         runDetails.Append($"Resultado: {(result.Success ? "Correcta" : cancellation.IsCancellationRequested ? "Cancelada" : "Fallida")}. {result.Message}");
         runDetails.Dispose();
         Services.ActivityLog.Add($"Copia «{request.Name}»: {(result.Success ? "correcta" : cancellation.IsCancellationRequested ? "cancelada" : "fallida")}. {result.Message}", result.Success ? "Información" : cancellation.IsCancellationRequested ? "Información" : "Error", "Copia", result.OutputPath, runDetails.Id);
@@ -1445,7 +1461,7 @@ public sealed partial class MainWindow : Window
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         DispatcherQueue.TryEnqueue(async () =>
         {
-            await ShowDialog(result.Success ? "Copia completada" : "No se pudo completar", result.Message);
+            await ShowDialog(!result.Success ? "No se pudo completar" : result.FileIssues.Count > 0 ? "Copia con avisos" : "Copia completada", result.Message);
             completion.SetResult();
         });
         await completion.Task;

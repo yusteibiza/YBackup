@@ -55,7 +55,8 @@ public static class BackupExecutionService
             var message = failures.Count == 0
                 ? $"Se completaron correctamente {results.Count} elementos de copia (archivos/carpetas y bases de datos)."
                 : $"Se completaron {results.Count - failures.Count} de {results.Count} elementos. {string.Join(" ", failures)}";
-            return new(failures.Count == 0, message, outputs.FirstOrDefault()?.OutputPath, totalCount);
+            var fileIssues = results.SelectMany(result => result.FileIssues).ToArray();
+            return new(failures.Count == 0, message + BackupFileErrors.Describe(fileIssues), outputs.FirstOrDefault()?.OutputPath, totalCount) { FileIssues = fileIssues };
         }
 
         if (request.DatabaseEngine != DatabaseEngine.None && request.Sources.Count > 0)
@@ -84,7 +85,7 @@ public static class BackupExecutionService
             var database = await CreateAsync(databaseRequest, progress, ct);
             var outputs = new[] { files, database }.Where(result => !string.IsNullOrWhiteSpace(result.OutputPath)).ToArray();
             var summary = $"Archivos y carpetas: {(files.Success ? "correcta" : "fallida")}. {files.Message}{Environment.NewLine}{Environment.NewLine}Base de datos: {(database.Success ? "correcta" : "fallida")}. {database.Message}";
-            return new(files.Success && database.Success, summary, outputs.FirstOrDefault()?.OutputPath, SumFileCounts(files.FileCount, database.FileCount));
+            return new(files.Success && database.Success, summary, outputs.FirstOrDefault()?.OutputPath, SumFileCounts(files.FileCount, database.FileCount)) { FileIssues = files.FileIssues };
         }
 
         // Database multi-select returns an aggregate result, so fan each
@@ -104,7 +105,8 @@ public static class BackupExecutionService
                 ? $"Se crearon y distribuyeron {completed.Count} copias de bases de datos."
                 : $"Se completaron {completed.Count} de {request.DatabaseNames.Count} copias de bases de datos. {string.Join(" ", failed)}";
             return new(failed.Count == 0, summary, completed.FirstOrDefault()?.OutputPath,
-                completed.All(result => result.FileCount is not null) ? completed.Sum(result => result.FileCount!.Value) : null);
+                completed.All(result => result.FileCount is not null) ? completed.Sum(result => result.FileCount!.Value) : null)
+            { FileIssues = completed.SelectMany(result => result.FileIssues).ToArray() };
         }
 
         if (request.AdditionalDestinations is { Count: > 0 } additionalDestinations)
@@ -147,7 +149,7 @@ public static class BackupExecutionService
                         var retentionName = request.DatabaseEngine == DatabaseEngine.None
                             ? stateName
                             : $"{stateName}-{SafeFilePart(request.DatabaseName ?? "base de datos")}";
-                        BackupService.ApplyRetention(localFolder, retentionName, request.RetentionCount);
+                        if (primary.FileIssues.Count == 0) BackupService.ApplyRetention(localFolder, retentionName, request.RetentionCount);
                         delivered.Add($"disco local ({localFolder})");
                         ActivityLog.Add($"La copia «{request.Name}» también se guardó en «{localFolder}».", "Información", "Copia en destino adicional", localArchive);
                     }
@@ -157,7 +159,7 @@ public static class BackupExecutionService
                         if (!CloudStorageService.IsConnected(extraCloudProvider)) throw new InvalidOperationException($"Conecta tu cuenta de {CloudStorageService.ProviderName(extraCloudProvider)} en Destinos.");
                         await CloudStorageService.UploadAsync(extraCloudProvider, primary.OutputPath, ct);
                         var cloudPath = CloudStorageService.GetDestinationPath(extraCloudProvider);
-                        try { await CloudStorageService.SyncRetentionAsync(extraCloudProvider, request.Name, Path.GetDirectoryName(primary.OutputPath)!, ct); }
+                        try { if (primary.FileIssues.Count == 0) await CloudStorageService.SyncRetentionAsync(extraCloudProvider, request.Name, Path.GetDirectoryName(primary.OutputPath)!, ct); }
                         catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
                         {
                             ActivityLog.Add($"El archivo se envió a {label}, pero no se pudo sincronizar la retención remota: {ex.Message}", "Error", "Retención en nube", primary.OutputPath);
@@ -177,7 +179,7 @@ public static class BackupExecutionService
             var message = failures.Count == 0
                 ? $"Copia creada correctamente. Destino principal: {DescribePrimary(request)}. Copias adicionales: {string.Join(", ", delivered)}."
                 : $"La copia principal se creó correctamente, pero falló uno o más destinos adicionales. Completados: {string.Join(", ", delivered)}. Errores: {string.Join("; ", failures)}";
-            return new(failures.Count == 0, message, primary.OutputPath, primary.FileCount);
+            return new(failures.Count == 0, message + BackupFileErrors.Describe(primary.FileIssues), primary.OutputPath, primary.FileCount) { FileIssues = primary.FileIssues };
         }
 
         if (request.DestinationProvider == BackupDestinationProvider.Local)
@@ -217,12 +219,12 @@ public static class BackupExecutionService
             await CloudStorageService.UploadAsync(provider, result.OutputPath, ct);
             var cloudPath = CloudStorageService.GetDestinationPath(provider);
             ActivityLog.Add($"Copia «{request.Name}» subida correctamente a {CloudStorageService.ProviderName(provider)} en «{cloudPath}». Archivo: {Path.GetFileName(result.OutputPath)}.", "Información", "Copia en nube", result.OutputPath);
-            try { await CloudStorageService.SyncRetentionAsync(provider, request.Name, stage, ct); }
+            try { if (result.FileIssues.Count == 0) await CloudStorageService.SyncRetentionAsync(provider, request.Name, stage, ct); }
             catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
                 ActivityLog.Add($"La copia se subió correctamente, pero no se pudo sincronizar la retención remota: {ex.Message}", "Error", "Retención en nube", result.OutputPath);
             }
-            return new(true, $"La copia se ha subido correctamente a {CloudStorageService.ProviderName(provider)} en «{cloudPath}».", result.OutputPath, result.FileCount);
+            return new(true, $"La copia se ha subido correctamente a {CloudStorageService.ProviderName(provider)} en «{cloudPath}»." + BackupFileErrors.Describe(result.FileIssues), result.OutputPath, result.FileCount) { FileIssues = result.FileIssues };
         }
         catch (OperationCanceledException)
         {

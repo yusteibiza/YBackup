@@ -40,8 +40,8 @@ public static class DatabaseBackupService
         if (string.IsNullOrWhiteSpace(request.ConnectionString) || string.IsNullOrWhiteSpace(request.DatabaseName)) return new(false, "Indica la conexión y la base de datos que quieres respaldar.");
         if (request.DatabaseEngine == DatabaseEngine.SqlServer)
             return await CreateSqlServerAsync(request, progress, ct);
-        var tool = FindTool(["mariadb-dump.exe", "mysqldump.exe"], "MYSQLDUMP_PATH");
-        if (tool is null) return new(false, "No se encontró el cliente de copia MySQL/MariaDB incluido ni una herramienta instalada. Configura MYSQLDUMP_PATH para indicar otra ruta.");
+        var tool = FindMySqlDumpTool();
+        if (tool is null) return new(false, "No se encontró el cliente de copia MySQL/MariaDB. Configura una ruta válida en Ajustes → MySQL / MariaDB o mediante la variable de entorno MYSQLDUMP_PATH.");
 
         const string extension = ".sql";
         var temp = Path.Combine(Path.GetTempPath(), $"YBackup-{Guid.NewGuid():N}{extension}");
@@ -50,11 +50,28 @@ public static class DatabaseBackupService
         {
             progress?.Invoke($"Exportando base de datos {request.DatabaseName} con {Path.GetFileName(tool)}…");
             var arguments = BuildMySqlDumpArguments(request.ConnectionString, request.DatabaseName, temp);
-            var result = await RunToolAsync(tool, arguments, BuildMySqlEnvironment(request.ConnectionString), ct);
+            var environment = BuildMySqlEnvironment(request.ConnectionString);
+            var result = await RunToolAsync(tool, arguments, environment, ct);
+            var retriedWithLegacyCharset = false;
+            if (result.ExitCode != 0 && result.Output.Contains("it has no fields", StringComparison.OrdinalIgnoreCase))
+            {
+                var firstAttemptOutput = result.Output;
+                try { File.Delete(temp); } catch (IOException) { }
+                progress?.Invoke("Reintentando la exportación con el juego de caracteres utf8 para compatibilidad con MySQL antiguo…");
+                var compatibleArguments = BuildMySqlDumpArguments(request.ConnectionString, request.DatabaseName, temp, "utf8");
+                result = await RunToolAsync(tool, compatibleArguments, environment, ct);
+                retriedWithLegacyCharset = true;
+                if (result.ExitCode != 0)
+                    result = (result.ExitCode, $"Primer intento:\n{firstAttemptOutput}\nReintento con --default-character-set=utf8:\n{result.Output}");
+                else
+                    ActivityLog.Add($"La exportación MySQL/MariaDB de «{request.DatabaseName}» se completó al reintentar con el juego de caracteres utf8 para compatibilidad con el servidor antiguo.", "Información", "Copia MySQL/MariaDB", request.Destination);
+            }
             if (result.ExitCode != 0 || !File.Exists(temp) || new FileInfo(temp).Length == 0)
             {
                 var permissionHint = GetMySqlDumpPermissionHint(result.Output);
-                var message = $"La herramienta de volcado MySQL/MariaDB terminó con código {result.ExitCode} o no creó un respaldo.{permissionHint}\n{result.Output}";
+                var crashHint = GetMySqlDumpCrashHint(result.ExitCode, result.Output, tool);
+                var charsetHint = retriedWithLegacyCharset ? "\nYBackup reintentó con --default-character-set=utf8 por el mensaje «it has no fields», pero la exportación sigue fallando. Comprueba el juego de caracteres y la estructura de la tabla en MySQL." : string.Empty;
+                var message = $"La herramienta de volcado MySQL/MariaDB terminó con código {FormatExitCode(result.ExitCode)} o no creó un respaldo.{charsetHint}{crashHint}{permissionHint}\n{result.Output}";
                 ActivityLog.Add(message, "Error", "Copia MySQL/MariaDB", request.Destination);
                 return new(false, message);
             }
@@ -300,10 +317,13 @@ public static class DatabaseBackupService
         return host.Length > 0 && host is not ("." or "(local)" or "localhost" or "127.0.0.1" or "::1") && !host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string[] BuildMySqlDumpArguments(string cs, string db, string output)
+    private static string[] BuildMySqlDumpArguments(string cs, string db, string output, string? defaultCharacterSet = null)
     {
         var b = new MySqlConnectionStringBuilder(cs);
-        return ["--host", b.Server, "--port", b.Port.ToString(), "--user", b.UserID, "--no-create-db", "--no-tablespaces", "--skip-add-locks", "--routines", "--events", "--triggers", "--single-transaction", "--result-file", output, db];
+        var arguments = new List<string> { "--host", b.Server, "--port", b.Port.ToString(), "--user", b.UserID, "--verbose", "--no-create-db", "--no-tablespaces", "--skip-add-locks", "--routines", "--events", "--triggers", "--single-transaction", "--result-file", output };
+        if (!string.IsNullOrWhiteSpace(defaultCharacterSet)) arguments.Add($"--default-character-set={defaultCharacterSet}");
+        arguments.Add(db);
+        return arguments.ToArray();
     }
 
     private static string GetMySqlDumpPermissionHint(string output)
@@ -316,6 +336,23 @@ public static class DatabaseBackupService
             return "\nLa cuenta MySQL no tiene algún permiso requerido para exportar esta base. Comprueba los privilegios de lectura y exportación con el administrador de MySQL.";
         return string.Empty;
     }
+
+    private static string GetMySqlDumpCrashHint(int exitCode, string output, string tool)
+    {
+        // Windows reports native process exceptions as signed NTSTATUS values.
+        if (unchecked((uint)exitCode) != 0xC0000005 &&
+            !output.Contains("0xC0000005", StringComparison.OrdinalIgnoreCase) &&
+            !output.Contains("access violation", StringComparison.OrdinalIgnoreCase) &&
+            !output.Contains("infracción de acceso", StringComparison.OrdinalIgnoreCase))
+            return string.Empty;
+
+        return $"\n\nAVISO: {Path.GetFileName(tool)} se cerró por una infracción de acceso (0xC0000005). Windows terminó el cliente de exportación; no es un error de contraseña ni de permisos de MySQL. YBackup descarta el volcado incompleto.\n" +
+               "Posibles causas: incompatibilidad entre la versión del cliente y el servidor MySQL/MariaDB; un objeto concreto (vista, rutina, evento o trigger) que activa un fallo del cliente; bibliotecas de ejecución o archivos del cliente dañados; o un defecto de esa versión de mysqldump.\n" +
+               "Qué probar: instalar una versión actualizada o compatible de MySQL Client o MariaDB Client y seleccionar su mysqldump.exe o mariadb-dump.exe en Ajustes → MySQL / MariaDB. También puedes indicar la ruta mediante la variable de entorno MYSQLDUMP_PATH. Si solo falla esta base, probar a exportarla por partes ayuda a identificar el objeto que provoca el cierre. El archivo .pdb ausente solo impide depurar la línea exacta y no causa el cierre.";
+    }
+
+    private static string FormatExitCode(int exitCode) =>
+        $"{exitCode} (0x{unchecked((uint)exitCode):X8})";
 
     private static string GetSqlServerBackupFailure(Exception exception, string destination)
     {
@@ -347,6 +384,23 @@ public static class DatabaseBackupService
     {
         var b = new MySqlConnectionStringBuilder(cs);
         return new() { ["MYSQL_PWD"] = b.Password };
+    }
+
+    private static string? FindMySqlDumpTool()
+    {
+        var configuredPath = Preferences.Get("Database.MySqlDumpPath", "").Trim().Trim('"');
+        if (!string.IsNullOrWhiteSpace(configuredPath) && File.Exists(configuredPath)) return configuredPath;
+
+        var environmentPath = Environment.GetEnvironmentVariable("MYSQLDUMP_PATH")?.Trim().Trim('"');
+        if (!string.IsNullOrWhiteSpace(environmentPath) && File.Exists(environmentPath)) return environmentPath;
+
+        var bundledDirectory = Path.Combine(AppContext.BaseDirectory, "Tools", "MySQL", "win-x64");
+        foreach (var executable in new[] { "mariadb-dump.exe", "mysqldump.exe" })
+        {
+            var candidate = Path.Combine(bundledDirectory, executable);
+            if (File.Exists(candidate)) return candidate;
+        }
+        return null;
     }
 
     private static string? FindTool(IReadOnlyList<string> executables, string pathVariable)

@@ -143,7 +143,7 @@ public static class TaskEmailService
         var codeText = response.Length >= 3 ? response[..3] : response;
         if (codeText.Length == 3 && int.TryParse(codeText, out var code) && acceptedCodes.Contains(code)) return;
         if (authentication)
-            throw new SmtpException($"El servidor SMTP rechazó la autenticación (código {(int.TryParse(codeText, out var status) ? status.ToString() : "desconocido")}).");
+            throw new SmtpException($"El servidor SMTP rechazó la autenticación (código {(int.TryParse(codeText, out var status) ? status.ToString() : "desconocido")}). Respuesta del proveedor: {response}");
         else
             throw new SmtpException($"El servidor SMTP rechazó un paso de la conexión (código {codeText}). Respuesta: {response}");
     }

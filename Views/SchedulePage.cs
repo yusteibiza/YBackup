@@ -103,8 +103,6 @@ public sealed class SchedulePage : UserControl
         _additionalDestinations = new AdditionalDestinationsControl(App.CurrentWindow ?? throw new InvalidOperationException("No se encontró la ventana principal."));
         _sqlServerPicker = new DatabaseSourcePicker(DatabaseEngine.SqlServer, () => { UpdateDatabaseFields(); UpdateDestinationFields(); });
         _mySqlPicker = new DatabaseSourcePicker(DatabaseEngine.MySql, () => { UpdateDatabaseFields(); UpdateDestinationFields(); });
-        _sqlServerPicker.SqlAuthenticationModeChanged += _mySqlPicker.SetDatabaseListSpacer;
-        _mySqlPicker.SetDatabaseListSpacer(_sqlServerPicker.UsesSqlAuthentication);
         _list.ItemContainerStyle = new Style(typeof(ListViewItem))
         {
             Setters =
@@ -212,14 +210,18 @@ public sealed class SchedulePage : UserControl
         });
         _sourceField = PageFactory.Field("ARCHIVOS Y CARPETAS A INCLUIR (OPCIONAL SI AÑADES UNA BASE DE DATOS)", sourcePanel); Grid.SetColumn(_sourceField, 0); Grid.SetColumnSpan(_sourceField, 2); Grid.SetRow(_sourceField, 2); fields.Children.Add(_sourceField);
         var databasePanel = new Grid { ColumnSpacing = 12, RowSpacing = 8, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
+        databasePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        databasePanel.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         databasePanel.Children.Add(_sqlServerPicker);
         Grid.SetColumn(_mySqlPicker, 1);
         databasePanel.Children.Add(_mySqlPicker);
+        _sqlServerPicker.AlignDatabaseListWith(_mySqlPicker, databasePanel);
         _databasePanel = databasePanel;
-                var databaseScroll = new ScrollViewer
+        var databaseScroll = new ScrollViewer
         {
             Content = databasePanel,
             MaxHeight = 500,
+            Padding = new Thickness(0, 0, 16, 0),
             VerticalAlignment = VerticalAlignment.Top,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Enabled,
@@ -929,6 +931,7 @@ public sealed class SchedulePage : UserControl
         var frequency = _frequency.SelectedItem?.ToString() ?? "Todos los días";
         var weekdayMask = frequency == "Cada semana" ? GetSelectedWeekdayMask() : 0;
         if (frequency == "Cada semana" && weekdayMask == 0) { ShowError("Selecciona al menos un día para la tarea semanal."); return; }
+        ScheduledBackup? taskToSave = null;
         try
         {
             if (!int.TryParse(_retention.Text, out var retention) || retention < 1) { ShowError("El número de copias a conservar debe ser al menos 1."); return; }
@@ -977,6 +980,7 @@ public sealed class SchedulePage : UserControl
             var nonRecursiveSources = sourcePaths.Where(path => Directory.Exists(path) && _recursiveSources.TryGetValue(path, out var recursive) && !recursive).ToArray();
             var request = new BackupRequest(_name.Text.Trim(), sourcePaths, _destination.Text.Trim(), _format.SelectedIndex == 0 ? CompressionKind.Zip : CompressionKind.None, _level.SelectedIndex switch { 1 => CompressionLevel.Fast, 2 => CompressionLevel.Maximum, _ => CompressionLevel.Balanced }, zipPassword, SourceLocation: sourcePath, Kind: kind, RetentionCount: retention, PreScript: _preScript.Text.Trim(), PostScript: _postScript.Text.Trim(), SendEmailOnCompletion: _sendEmail.IsChecked == true, EmailRecipients: _emailRecipients.Text.Trim(), DestinationProvider: destinationProvider, NonRecursiveSources: nonRecursiveSources, PreScriptArguments: _preScriptArguments.Text.Trim(), PostScriptArguments: _postScriptArguments.Text.Trim(), AdditionalDestinations: additionalDestinations, DatabaseSelections: databaseSelections);
             var task = new ScheduledBackup(_editingTaskId ?? Guid.NewGuid(), _name.Text.Trim(), request, frequency, TimeOnly.TryParse(CurrentTime, out var parsedTime) ? parsedTime.ToString("HH:mm") : "22:00", _enabled.IsChecked == true, _editingCreatedAt == default ? DateTimeOffset.Now : _editingCreatedAt, _runAsUser.Text.Trim(), weekdayMask);
+            taskToSave = task;
             if (_editingTaskId is null) ScheduleService.AddBackup(task, _windowsPassword.Password); else ScheduleService.UpdateBackup(task, _windowsPassword.Password);
             _missingSchedulerTaskIds.Remove(task.Id);
             _windowsPassword.Password = "";
@@ -985,7 +989,41 @@ public sealed class SchedulePage : UserControl
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            ShowError(ex.Message);
+            if (taskToSave is not null && _enabled.IsChecked == true &&
+                unchecked((uint)(ex.InnerException ?? ex).HResult) == 0x80070005)
+                await OfferElevatedSaveAsync(taskToSave, ex.Message);
+            else ShowError(ex.Message);
+        }
+    }
+
+    private async Task OfferElevatedSaveAsync(ScheduledBackup task, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = "No se pudo programar",
+            Content = message,
+            PrimaryButtonText = "Ejecutar como administrador",
+            PrimaryButtonStyle = (Style)Application.Current.Resources["PrimaryButtonStyle"],
+            CloseButtonText = "Cerrar",
+            RequestedTheme = MainWindow.ActiveTheme,
+            XamlRoot = XamlRoot
+        };
+        if (await dialog.PrepareForLanguage().ShowAsync() != ContentDialogResult.Primary) return;
+        try
+        {
+            await ElevatedTaskRegistration.RegisterAsync(task, _windowsPassword.Password, _editingTaskId is null);
+            _missingSchedulerTaskIds.Remove(task.Id);
+            _windowsPassword.Password = "";
+            ResetForm();
+            LoadSchedules();
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            // The user cancelled the Windows elevation prompt; keep the form intact.
+        }
+        catch (Exception ex)
+        {
+            ShowError($"No se pudieron guardar los cambios con permisos de administrador. {ex.Message}");
         }
     }
 
@@ -1036,10 +1074,12 @@ public sealed class SchedulePage : UserControl
         message.TextWrapping = TextWrapping.Wrap;
         var startInfo = PageFactory.Text($"Inicio: {startedAt:dd/MM/yyyy HH:mm:ss}", 12, false, "TextSecondaryBrush");
         var elapsedInfo = PageFactory.Text("Tiempo transcurrido: 00:00:00", 12, true, "AccentBrush");
+        var currentItemInfo = PageFactory.Text("Archivo actual: —", 11, false, "TextSecondaryBrush");
         var progressDetails = new StackPanel { Spacing = 8 };
         progressDetails.Children.Add(message);
         progressDetails.Children.Add(startInfo);
         progressDetails.Children.Add(elapsedInfo);
+        progressDetails.Children.Add(currentItemInfo);
         var progressContent = new Grid
         {
             ColumnSpacing = 14,
@@ -1090,7 +1130,11 @@ public sealed class SchedulePage : UserControl
         try
         {
             ScheduleService.RunNow(id);
-            await WindowsTaskScheduler.RunAsync(id, cancellation.Token, manualRun: true);
+            await WindowsTaskScheduler.RunAsync(id, cancellation.Token, manualRun: true, progress: line =>
+            {
+                if (BackupProgressDisplay.CurrentItem(line) is not { } item) return;
+                App.CurrentWindow?.DispatcherQueue.TryEnqueue(() => currentItemInfo.Text = item);
+            });
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
