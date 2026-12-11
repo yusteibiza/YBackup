@@ -365,6 +365,7 @@ public static class WindowsTaskScheduler
         try { taskConfig = JsonSerializer.Deserialize<ScheduledBackup>(json); if (taskConfig is not null) taskConfig = TaskSecretProtector.Unprotect(taskConfig); } catch (JsonException) { }
         if (taskConfig is null) legacyRequest = JsonSerializer.Deserialize<BackupRequest>(json);
         var request = taskConfig?.Request ?? legacyRequest ?? throw new InvalidDataException("Configuración de tarea vacía.");
+        request = request with { TaskFolderName = taskConfig?.Name ?? request.TaskFolderName ?? request.Name };
         if (taskConfig is { Enabled: false } && !manualRun) return new OperationResult(false, "La tarea está desactivada y no puede ejecutarse automáticamente.");
         if (request.DatabaseEngine == DatabaseEngine.None && request.Sources.Count == 0 && !string.IsNullOrWhiteSpace(request.SourceLocation))
             request = request with { Sources = new[] { request.SourceLocation } };

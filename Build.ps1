@@ -43,6 +43,7 @@ $arguments = @(
     (Join-Path $projectRoot 'YBackup.TaskRunner\YBackup.TaskRunner.csproj'),
     '--configuration', $Configuration,
     ('--property:Platform=' + $Platform),
+    ('--property:RuntimeIdentifiers=win-' + $Platform.ToLowerInvariant()),
     ('--property:AppxMSBuildToolsPath=' + ($appxToolsPath.TrimEnd('\') + '\')),
     ('--property:OutDir=' + $distributionDirectory),
     '--disable-build-servers',

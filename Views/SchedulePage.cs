@@ -259,9 +259,11 @@ public sealed class SchedulePage : UserControl
         var kindHelp = PageFactory.Secondary("?", ShowBackupKindsHelp); kindHelp.Width = 40; kindHelp.MinWidth = 40;
         AutomationProperties.SetName(kindHelp, "Explicación de los tipos de copia");
         Grid.SetColumn(kindHelp, 1); typeRow.Children.Add(kindHelp); typePanel.Children.Add(typeRow);
-        var retentionField = PageFactory.Field("COPIAS A CONSERVAR", _retention);
+        var retentionPanel = new StackPanel { Spacing = 5 };
+        retentionPanel.Children.Add(PageFactory.Field("COPIAS A CONSERVAR", _retention));
+        retentionPanel.Children.Add(PageFactory.Text("Las copias de esta tarea se guardan en una subcarpeta con su nombre dentro de cada destino.", 10, false, "TextSecondaryBrush"));
         var options = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
-        options.Children.Add(typePanel); Grid.SetColumn(retentionField, 1); options.Children.Add(retentionField); fields.Children.Add(options); _postDatabaseFields.Add(options);
+        options.Children.Add(typePanel); Grid.SetColumn(retentionPanel, 1); options.Children.Add(retentionPanel); fields.Children.Add(options); _postDatabaseFields.Add(options);
         var preField = (FrameworkElement)ScriptField("SCRIPT ANTES DE LA COPIA", _preScript, _preScriptArguments); fields.Children.Add(preField); _postDatabaseFields.Add(preField);
         var postField = (FrameworkElement)ScriptField("SCRIPT DESPUÉS DE LA COPIA", _postScript, _postScriptArguments); fields.Children.Add(postField); _postDatabaseFields.Add(postField);
         var accountFields = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } } };
@@ -439,14 +441,19 @@ public sealed class SchedulePage : UserControl
         var schedule = missingFromScheduler
             ? "Error · No está registrada en el Programador de tareas de Windows"
             : task.Enabled ? $"Programada · {task.Frequency}{days} · {task.Time}" : "Manual · sin ejecución automática";
-        var destination = task.Request.DestinationProvider switch { BackupDestinationProvider.OneDrive => "OneDrive · carpeta YBackup", BackupDestinationProvider.GoogleDrive => "Google Drive · carpeta YBackup", _ => task.Request.Destination };
+        var destination = task.Request.DestinationProvider switch
+        {
+            BackupDestinationProvider.OneDrive => $"OneDrive · {CloudStorageService.GetDestinationPath(CloudProvider.OneDrive, task.Name)}",
+            BackupDestinationProvider.GoogleDrive => $"Google Drive · {CloudStorageService.GetDestinationPath(CloudProvider.GoogleDrive, task.Name)}",
+            _ => Path.Combine(task.Request.Destination, BackupService.SafeTaskFolderName(task.Name))
+        };
         if (task.Request.AdditionalDestinations is { Count: > 0 } additional)
         {
             var extraNames = additional.Select(target => target.Provider switch
             {
-                BackupDestinationProvider.Local => $"Disco local · {target.Destination}",
-                BackupDestinationProvider.OneDrive => "OneDrive",
-                _ => "Google Drive"
+                BackupDestinationProvider.Local => $"Disco local · {Path.Combine(target.Destination ?? "", BackupService.SafeTaskFolderName(task.Name))}",
+                BackupDestinationProvider.OneDrive => $"OneDrive · {CloudStorageService.GetDestinationPath(CloudProvider.OneDrive, task.Name)}",
+                _ => $"Google Drive · {CloudStorageService.GetDestinationPath(CloudProvider.GoogleDrive, task.Name)}"
             });
             destination += " + " + string.Join(", ", extraNames);
         }

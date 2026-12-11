@@ -652,7 +652,18 @@ public static class BackupService
         return SafeDestinationPath(destination, relative);
     }
 
-    private static string SafeName(string name) => string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim() is { Length: > 0 } safe ? safe : "Copia";
+    internal static string SafeName(string name) => string.Concat(name.Split(Path.GetInvalidFileNameChars())).Trim() is { Length: > 0 } safe ? safe : "Copia";
+    internal static string SafeTaskFolderName(string name)
+    {
+        var safe = SafeName(name).TrimEnd('.', ' ');
+        if (safe.Length == 0 || safe is "." or "..") safe = "Tarea";
+        var deviceName = safe.Split('.')[0];
+        if (deviceName.Equals("CON", StringComparison.OrdinalIgnoreCase) || deviceName.Equals("PRN", StringComparison.OrdinalIgnoreCase) ||
+            deviceName.Equals("AUX", StringComparison.OrdinalIgnoreCase) || deviceName.Equals("NUL", StringComparison.OrdinalIgnoreCase) ||
+            System.Text.RegularExpressions.Regex.IsMatch(deviceName, @"^(COM|LPT)[1-9]$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+            safe = $"_{safe}";
+        return safe;
+    }
     internal static bool IsRecursiveSource(BackupRequest request, string source) =>
         request.NonRecursiveSources?.Contains(source, StringComparer.OrdinalIgnoreCase) != true;
 

@@ -117,6 +117,19 @@ public sealed class RestorePage : UserControl
                     {
                         foreach (var path in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly).Where(IsBackupArchive))
                             found.Add(path);
+                        // Scheduled task archives are grouped one level below their configured destination.
+                        foreach (var taskFolder in Directory.EnumerateDirectories(folder, "*", SearchOption.TopDirectoryOnly))
+                        {
+                            try
+                            {
+                                foreach (var path in Directory.EnumerateFiles(taskFolder, "*", SearchOption.TopDirectoryOnly).Where(IsBackupArchive))
+                                    found.Add(path);
+                            }
+                            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+                            {
+                                ActivityLog.Add($"No se pudieron consultar las copias de «{taskFolder}»: {ex.Message}", "Error", "Restauración", taskFolder);
+                            }
+                        }
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
                     {
@@ -418,7 +431,10 @@ public sealed class RestorePage : UserControl
             if (actualFolder is null) return false;
             var safeName = string.Concat(task.Request.Name.Split(Path.GetInvalidFileNameChars())).Trim();
             if (safeName.Length == 0) safeName = "Copia";
-            return archives.Any(path => string.Equals(Path.GetDirectoryName(path), actualFolder, StringComparison.OrdinalIgnoreCase) &&
+            var taskFolder = Path.Combine(actualFolder, BackupService.SafeTaskFolderName(task.Name));
+            return archives.Any(path =>
+                (string.Equals(Path.GetDirectoryName(path), actualFolder, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(Path.GetDirectoryName(path), taskFolder, StringComparison.OrdinalIgnoreCase)) &&
                 Path.GetFileName(path).StartsWith(safeName + "-", StringComparison.OrdinalIgnoreCase));
         }
         catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { return false; }

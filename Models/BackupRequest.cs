@@ -33,7 +33,8 @@ public sealed record BackupRequest(
     string? PreScriptArguments = null,
     string? PostScriptArguments = null,
     IReadOnlyList<BackupDestinationTarget>? AdditionalDestinations = null,
-    IReadOnlyList<DatabaseBackupSelection>? DatabaseSelections = null);
+    IReadOnlyList<DatabaseBackupSelection>? DatabaseSelections = null,
+    string? TaskFolderName = null);
 
 public sealed record BackupFileIssue(string Path, string Error);
 

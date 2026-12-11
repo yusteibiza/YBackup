@@ -94,7 +94,7 @@ public static class CloudStorageService
             Preferences.Remove(ClientIdKey(provider));
     }
 
-    public static async Task<string> UploadAsync(CloudProvider provider, string filePath, CancellationToken ct = default)
+    public static async Task<string> UploadAsync(CloudProvider provider, string filePath, CancellationToken ct = default, string? taskFolderName = null)
     {
         if (!File.Exists(filePath)) throw new FileNotFoundException("No se encontró el archivo de copia para subir.", filePath);
         var clientId = Preferences.Get(ClientIdKey(provider), "");
@@ -103,8 +103,8 @@ public static class CloudStorageService
         var refresh = TaskSecretProtector.UnprotectValue(stored.ProtectedRefreshToken);
         var token = await RefreshAsync(provider, clientId, clientSecret, refresh, ct);
         if (!string.IsNullOrWhiteSpace(token.RefreshToken)) SaveStored(provider, token.RefreshToken, stored.GoogleFolderId);
-        if (provider == CloudProvider.OneDrive) return await UploadOneDriveAsync(token.AccessToken, filePath, ct);
-        return await UploadGoogleDriveAsync(token.AccessToken, filePath, ct);
+        if (provider == CloudProvider.OneDrive) return await UploadOneDriveAsync(token.AccessToken, filePath, ct, taskFolderName);
+        return await UploadGoogleDriveAsync(token.AccessToken, filePath, ct, taskFolderName);
     }
 
     public static async Task<IReadOnlyList<CloudBackupFile>> ListBackupsAsync(CloudProvider provider, CancellationToken ct = default)
@@ -205,7 +205,7 @@ public static class CloudStorageService
         }
     }
 
-    public static async Task SyncRetentionAsync(CloudProvider provider, string backupName, string localDirectory, CancellationToken ct = default)
+    public static async Task SyncRetentionAsync(CloudProvider provider, string backupName, string localDirectory, CancellationToken ct = default, string? taskFolderName = null)
     {
         var prefix = string.Concat(backupName.Split(Path.GetInvalidFileNameChars())).Trim() + "-";
         var retained = Directory.Exists(localDirectory)
@@ -216,8 +216,8 @@ public static class CloudStorageService
         var stored = LoadStored(provider) ?? throw new InvalidOperationException($"Conecta primero tu cuenta de {ProviderName(provider)} en Destinos.");
         var token = await RefreshAsync(provider, clientId, secret, TaskSecretProtector.UnprotectValue(stored.ProtectedRefreshToken), ct);
         var files = provider == CloudProvider.OneDrive
-            ? await ListOneDriveBackupsAsync(token.AccessToken, ct)
-            : await ListGoogleDriveBackupsAsync(token.AccessToken, ct);
+            ? await ListOneDriveBackupsAsync(token.AccessToken, ct, taskFolderName)
+            : await ListGoogleDriveBackupsAsync(token.AccessToken, ct, taskFolderName);
         foreach (var old in files.Where(file => file.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) && !retained.Contains(file.Name)))
         {
             using var request = new HttpRequestMessage(HttpMethod.Delete, provider == CloudProvider.OneDrive
@@ -237,10 +237,12 @@ public static class CloudStorageService
     public static string ClientIdKey(CloudProvider provider) => provider == CloudProvider.OneDrive ? "Cloud.OneDrive.ClientId" : "Cloud.GoogleDrive.ClientId";
     public static string SubfolderKey(CloudProvider provider) => provider == CloudProvider.OneDrive ? "Cloud.OneDrive.Subfolder" : "Cloud.GoogleDrive.Subfolder";
     public static string GetSubfolder(CloudProvider provider) => Preferences.Get(SubfolderKey(provider), "");
-    public static string GetDestinationPath(CloudProvider provider)
+    public static string GetDestinationPath(CloudProvider provider, string? taskFolderName = null)
     {
         var configured = NormalizeSubfolder(GetSubfolder(provider));
-        return configured.Length == 0 ? "YBackup" : configured;
+        var root = configured.Length == 0 ? "YBackup" : configured;
+        if (string.IsNullOrWhiteSpace(taskFolderName)) return root;
+        return NormalizeSubfolder($"{root}/{BackupService.SafeTaskFolderName(taskFolderName)}");
     }
 
     public static string NormalizeSubfolder(string value)
@@ -332,10 +334,10 @@ public static class CloudStorageService
         catch (JsonException) { return false; }
     }
 
-    private static async Task<string> UploadOneDriveAsync(string accessToken, string filePath, CancellationToken ct)
+    private static async Task<string> UploadOneDriveAsync(string accessToken, string filePath, CancellationToken ct, string? taskFolderName)
     {
         var fileName = Uri.EscapeDataString(Path.GetFileName(filePath));
-        var folderId = await GetOrCreateOneDriveFolderAsync(accessToken, ct);
+        var folderId = await GetOrCreateOneDriveFolderAsync(accessToken, ct, taskFolderName);
         using var create = new HttpRequestMessage(HttpMethod.Post, $"https://graph.microsoft.com/v1.0/me/drive/items/{Uri.EscapeDataString(folderId)}:/{fileName}:/createUploadSession");
         create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         create.Content = new StringContent("{\"item\":{\"@microsoft.graph.conflictBehavior\":\"rename\"}}", Encoding.UTF8, "application/json");
@@ -365,7 +367,7 @@ public static class CloudStorageService
         return result ?? "Carga enviada a OneDrive.";
     }
 
-    private static async Task<string> GetOrCreateOneDriveFolderAsync(string accessToken, CancellationToken ct)
+    private static async Task<string> GetOrCreateOneDriveFolderAsync(string accessToken, CancellationToken ct, string? taskFolderName)
     {
         using var find = new HttpRequestMessage(HttpMethod.Get, "https://graph.microsoft.com/v1.0/me/drive/root?$select=id");
         find.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -373,41 +375,51 @@ public static class CloudStorageService
         if (findResponse.IsSuccessStatusCode)
         {
             using var document = JsonDocument.Parse(await findResponse.Content.ReadAsStringAsync(ct));
-            return await ResolveOneDriveSubfolderAsync(accessToken, document.RootElement.GetProperty("id").GetString()!, GetDestinationPath(CloudProvider.OneDrive), true, ct)
+            return await ResolveOneDriveSubfolderAsync(accessToken, document.RootElement.GetProperty("id").GetString()!, GetDestinationPath(CloudProvider.OneDrive, taskFolderName), true, ct)
                 ?? throw new InvalidOperationException("No se pudo resolver la carpeta de destino de OneDrive.");
         }
         throw new InvalidOperationException($"No se pudo consultar la raíz de OneDrive ({(int)findResponse.StatusCode}): {await findResponse.Content.ReadAsStringAsync(ct)}");
     }
 
-    private static async Task<IReadOnlyList<CloudBackupFile>> ListOneDriveBackupsAsync(string accessToken, CancellationToken ct)
+    private static async Task<IReadOnlyList<CloudBackupFile>> ListOneDriveBackupsAsync(string accessToken, CancellationToken ct, string? taskFolderName = null)
     {
-        var folderId = await GetExistingOneDriveFolderAsync(accessToken, ct);
+        var folderId = await GetExistingOneDriveFolderAsync(accessToken, ct, taskFolderName);
         if (folderId is null) return [];
         var files = new List<CloudBackupFile>();
-        string? next = $"https://graph.microsoft.com/v1.0/me/drive/items/{Uri.EscapeDataString(folderId)}/children?$select=id,name,size,lastModifiedDateTime,file&$top=200";
-        while (next is not null)
+        var pendingFolders = new Queue<string>();
+        pendingFolders.Enqueue(folderId);
+        while (pendingFolders.Count > 0)
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, next);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
-            using var response = await Http.SendAsync(request, ct);
-            var json = await response.Content.ReadAsStringAsync(ct);
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"No se pudieron consultar las copias de OneDrive ({(int)response.StatusCode}): {json}");
-            using var document = JsonDocument.Parse(json);
-            foreach (var item in document.RootElement.GetProperty("value").EnumerateArray())
+            string? next = $"https://graph.microsoft.com/v1.0/me/drive/items/{Uri.EscapeDataString(pendingFolders.Dequeue())}/children?$select=id,name,size,lastModifiedDateTime,file,folder&$top=200";
+            while (next is not null)
             {
-                if (!item.TryGetProperty("file", out _) || !item.TryGetProperty("name", out var nameElement)) continue;
-                var name = nameElement.GetString() ?? "";
-                if (!IsBackupName(name)) continue;
-                files.Add(new(item.GetProperty("id").GetString()!, name, item.TryGetProperty("size", out var size) ? size.GetInt64() : 0,
-                    item.TryGetProperty("lastModifiedDateTime", out var modified) && modified.TryGetDateTimeOffset(out var date) ? date : DateTimeOffset.MinValue));
+                using var request = new HttpRequestMessage(HttpMethod.Get, next);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+                using var response = await Http.SendAsync(request, ct);
+                var json = await response.Content.ReadAsStringAsync(ct);
+                if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"No se pudieron consultar las copias de OneDrive ({(int)response.StatusCode}): {json}");
+                using var document = JsonDocument.Parse(json);
+                foreach (var item in document.RootElement.GetProperty("value").EnumerateArray())
+                {
+                    if (item.TryGetProperty("folder", out _) && taskFolderName is null)
+                    {
+                        pendingFolders.Enqueue(item.GetProperty("id").GetString()!);
+                        continue;
+                    }
+                    if (!item.TryGetProperty("file", out _) || !item.TryGetProperty("name", out var nameElement)) continue;
+                    var name = nameElement.GetString() ?? "";
+                    if (!IsBackupName(name)) continue;
+                    files.Add(new(item.GetProperty("id").GetString()!, name, item.TryGetProperty("size", out var size) ? size.GetInt64() : 0,
+                        item.TryGetProperty("lastModifiedDateTime", out var modified) && modified.TryGetDateTimeOffset(out var date) ? date : DateTimeOffset.MinValue));
+                }
+                next = document.RootElement.TryGetProperty("@odata.nextLink", out var link) ? link.GetString() : null;
             }
-            next = document.RootElement.TryGetProperty("@odata.nextLink", out var link) ? link.GetString() : null;
         }
         return files.OrderByDescending(file => file.Modified).ToArray();
     }
 
-    private static async Task<string?> GetExistingOneDriveFolderAsync(string accessToken, CancellationToken ct)
+    private static async Task<string?> GetExistingOneDriveFolderAsync(string accessToken, CancellationToken ct, string? taskFolderName = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://graph.microsoft.com/v1.0/me/drive/root?$select=id");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -415,7 +427,7 @@ public static class CloudStorageService
         var json = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode) throw new InvalidOperationException($"No se pudo consultar la raíz de OneDrive ({(int)response.StatusCode}): {json}");
         using var document = JsonDocument.Parse(json);
-        return await ResolveOneDriveSubfolderAsync(accessToken, document.RootElement.GetProperty("id").GetString()!, GetDestinationPath(CloudProvider.OneDrive), false, ct);
+        return await ResolveOneDriveSubfolderAsync(accessToken, document.RootElement.GetProperty("id").GetString()!, GetDestinationPath(CloudProvider.OneDrive, taskFolderName), false, ct);
     }
 
     private static async Task<string?> ResolveOneDriveSubfolderAsync(string accessToken, string parentId, string relativePath, bool create, CancellationToken ct)
@@ -444,42 +456,53 @@ public static class CloudStorageService
         return parentId;
     }
 
-    private static async Task<IReadOnlyList<CloudBackupFile>> ListGoogleDriveBackupsAsync(string accessToken, CancellationToken ct)
+    private static async Task<IReadOnlyList<CloudBackupFile>> ListGoogleDriveBackupsAsync(string accessToken, CancellationToken ct, string? taskFolderName = null)
     {
-        var folderId = await ResolveGoogleSubfolderAsync(accessToken, "root", GetDestinationPath(CloudProvider.GoogleDrive), false, ct);
+        var folderId = await ResolveGoogleSubfolderAsync(accessToken, "root", GetDestinationPath(CloudProvider.GoogleDrive, taskFolderName), false, ct);
         if (folderId is null) return [];
         var files = new List<CloudBackupFile>();
-        string? pageToken = null;
-        do
+        var pendingFolders = new Queue<string>();
+        pendingFolders.Enqueue(folderId);
+        while (pendingFolders.Count > 0)
         {
-            var query = Uri.EscapeDataString($"'{folderId}' in parents and trashed=false");
-            var url = $"https://www.googleapis.com/drive/v3/files?q={query}&pageSize=1000&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id,name,size,modifiedTime)" + (pageToken is null ? "" : $"&pageToken={Uri.EscapeDataString(pageToken)}");
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
-            using var response = await Http.SendAsync(request, ct);
-            var json = await response.Content.ReadAsStringAsync(ct);
-            if (!response.IsSuccessStatusCode) throw new InvalidOperationException(GoogleApiFailure("consultar las copias", response.StatusCode, json));
-            using var document = JsonDocument.Parse(json);
-            if (document.RootElement.TryGetProperty("files", out var items))
-                foreach (var item in items.EnumerateArray())
-                {
-                    var name = item.GetProperty("name").GetString() ?? "";
-                    if (!IsBackupName(name)) continue;
-                    files.Add(new(item.GetProperty("id").GetString()!, name,
-                        item.TryGetProperty("size", out var size) && long.TryParse(size.GetString(), out var parsedSize) ? parsedSize : 0,
-                        item.TryGetProperty("modifiedTime", out var modified) && modified.TryGetDateTimeOffset(out var date) ? date : DateTimeOffset.MinValue));
-                }
-            pageToken = document.RootElement.TryGetProperty("nextPageToken", out var page) ? page.GetString() : null;
-        } while (pageToken is not null);
+            var currentFolderId = pendingFolders.Dequeue();
+            string? pageToken = null;
+            do
+            {
+                var query = Uri.EscapeDataString($"'{currentFolderId}' in parents and trashed=false");
+                var url = $"https://www.googleapis.com/drive/v3/files?q={query}&pageSize=1000&orderBy=modifiedTime%20desc&fields=nextPageToken,files(id,name,size,modifiedTime,mimeType)" + (pageToken is null ? "" : $"&pageToken={Uri.EscapeDataString(pageToken)}");
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                request.Headers.CacheControl = new CacheControlHeaderValue { NoCache = true, NoStore = true };
+                using var response = await Http.SendAsync(request, ct);
+                var json = await response.Content.ReadAsStringAsync(ct);
+                if (!response.IsSuccessStatusCode) throw new InvalidOperationException(GoogleApiFailure("consultar las copias", response.StatusCode, json));
+                using var document = JsonDocument.Parse(json);
+                if (document.RootElement.TryGetProperty("files", out var items))
+                    foreach (var item in items.EnumerateArray())
+                    {
+                        var name = item.GetProperty("name").GetString() ?? "";
+                        if (item.TryGetProperty("mimeType", out var mimeType) && mimeType.GetString() == "application/vnd.google-apps.folder")
+                        {
+                            if (taskFolderName is null) pendingFolders.Enqueue(item.GetProperty("id").GetString()!);
+                            continue;
+                        }
+                        if (!IsBackupName(name)) continue;
+                        files.Add(new(item.GetProperty("id").GetString()!, name,
+                            item.TryGetProperty("size", out var size) && long.TryParse(size.GetString(), out var parsedSize) ? parsedSize : 0,
+                            item.TryGetProperty("modifiedTime", out var modified) && modified.TryGetDateTimeOffset(out var date) ? date : DateTimeOffset.MinValue));
+                    }
+                pageToken = document.RootElement.TryGetProperty("nextPageToken", out var page) ? page.GetString() : null;
+            } while (pageToken is not null);
+        }
         return files.OrderByDescending(file => file.Modified).ToArray();
     }
 
     private static bool IsBackupName(string name) => name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".backup", StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<string> UploadGoogleDriveAsync(string accessToken, string filePath, CancellationToken ct)
+    private static async Task<string> UploadGoogleDriveAsync(string accessToken, string filePath, CancellationToken ct, string? taskFolderName)
     {
-        var folderId = await ResolveGoogleSubfolderAsync(accessToken, "root", GetDestinationPath(CloudProvider.GoogleDrive), true, ct);
+        var folderId = await ResolveGoogleSubfolderAsync(accessToken, "root", GetDestinationPath(CloudProvider.GoogleDrive, taskFolderName), true, ct);
         var name = JsonSerializer.Serialize(new { name = Path.GetFileName(filePath), parents = new[] { folderId } });
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);

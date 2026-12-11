@@ -98,7 +98,14 @@ public static class DatabaseBackupService
         {
             ct.ThrowIfCancellationRequested();
             progress?.Invoke($"Respaldando base de datos {database} ({completed.Count + failures.Count + 1} de {databases.Length})…");
-            var result = await CreateAsync(request with { DatabaseName = database, DatabaseNames = null }, progress, ct);
+            OperationResult result;
+            try { result = await CreateAsync(request with { DatabaseName = database, DatabaseNames = null }, progress, ct); }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex)
+            {
+                result = new(false, $"Falló la copia de «{database}»: {ex.Message}");
+                ActivityLog.Add(result.Message, "Error", "Copia de base de datos", request.Destination);
+            }
             if (result.Success) completed.Add(database);
             else failures.Add($"{database}: {result.Message}");
         }

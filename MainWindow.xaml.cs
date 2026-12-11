@@ -491,11 +491,13 @@ public sealed partial class MainWindow : Window
         StorageDetail.Text = $"{storedFiles} copias · {availableDestinations.Length} destinos disponibles";
 
         DestinationLocalValue.Text = DestinationLabel(destinations[0].Path, destinationStatus[0].Accessible);
-        DestinationOneDriveValue.Text = DestinationLabel(destinations[1].Path, destinationStatus[1].Accessible);
-        DestinationGoogleDriveValue.Text = DestinationLabel(destinations[2].Path, destinationStatus[2].Accessible);
+        var oneDriveConnected = Services.CloudStorageService.IsConnected(Services.CloudProvider.OneDrive);
+        var googleDriveConnected = Services.CloudStorageService.IsConnected(Services.CloudProvider.GoogleDrive);
+        DestinationOneDriveValue.Text = CloudDestinationLabel(Services.CloudProvider.OneDrive, oneDriveConnected);
+        DestinationGoogleDriveValue.Text = CloudDestinationLabel(Services.CloudProvider.GoogleDrive, googleDriveConnected);
         SetIndicator(DestinationLocalIndicator, destinationStatus[0].Accessible);
-        SetIndicator(DestinationOneDriveIndicator, destinationStatus[1].Accessible);
-        SetIndicator(DestinationGoogleDriveIndicator, destinationStatus[2].Accessible);
+        SetIndicator(DestinationOneDriveIndicator, oneDriveConnected);
+        SetIndicator(DestinationGoogleDriveIndicator, googleDriveConnected);
 
         var activeSchedules = Services.ScheduleService.LoadBackups().Where(task => task.Enabled).ToArray();
         _dashboardSchedules = activeSchedules;
@@ -739,6 +741,13 @@ public sealed partial class MainWindow : Window
 
     private static string DestinationLabel(string path, bool accessible) =>
         string.IsNullOrWhiteSpace(path) ? "Carpeta no configurada" : accessible ? path : "Ruta configurada · no disponible";
+
+    private static string CloudDestinationLabel(Services.CloudProvider provider, bool connected)
+    {
+        if (!connected) return "Cuenta no conectada";
+        var path = Services.CloudStorageService.GetDestinationPath(provider);
+        return $"{path} · Cuenta autorizada";
+    }
 
     private static string FormatBytes(long bytes)
     {

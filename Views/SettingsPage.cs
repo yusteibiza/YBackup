@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Automation;
 using YBackup.Services;
 
 namespace YBackup.Views;
@@ -20,6 +21,8 @@ public sealed class SettingsPage : UserControl
     private readonly PasswordBox _smtpPassword = new() { PlaceholderText = "Contraseña SMTP" };
     private readonly TextBox _testRecipient = PageFactory.Input("Dirección para la prueba");
     private readonly TextBox _sqlStaging = PageFactory.Input("\\\\servidor\\recurso\\YBackup");
+    private readonly ComboBox _sqlStagingMode = PageFactory.Combo("Ruta local (equipo con SQL Server)", "Ruta UNC (recurso compartido)");
+    private readonly TextBlock _sqlStagingLabel = PageFactory.Text("RUTA UNC", 10, true);
     private readonly TextBox _mySqlDumpPath = PageFactory.Input("Ruta de mysqldump.exe o mariadb-dump.exe");
     private readonly TextBlock _smtpStatus = new() { Text = "", FontSize = 11, Visibility = Visibility.Collapsed, TextWrapping = TextWrapping.Wrap };
     private readonly StackPanel _smtpFields = new() { Spacing = 12 };
@@ -385,18 +388,82 @@ public sealed class SettingsPage : UserControl
         }));
         root.Children.Add(PageFactory.Card(db));
         _sqlStaging.Text = Preferences.Get("Database.SqlServerStagingPath", "");
+        var savedStagingMode = Preferences.Get("Database.SqlServerStagingMode", "");
+        _sqlStagingMode.SelectedIndex = savedStagingMode switch
+        {
+            "Local" => 0,
+            "UNC" => 1,
+            _ => _sqlStaging.Text.TrimStart().StartsWith("\\\\", StringComparison.Ordinal) ? 1 : 0
+        };
+        _sqlStagingMode.Width = 380;
+        _sqlStagingMode.HorizontalAlignment = HorizontalAlignment.Left;
         var staging = new StackPanel { Spacing = 10 };
-        staging.Children.Add(PageFactory.Section("Área temporal SQL Server para la nube", "Se usa cuando la copia final va a OneDrive o Google Drive."));
-        staging.Children.Add(PageFactory.Text("SQL Server escribe primero el .bak en una ruta UNC. Concede escritura a la identidad del servicio SQL Server en SMB y NTFS, y lectura/escritura a la cuenta de Windows que ejecuta YBackup. YBackup empaqueta el respaldo y lo carga a la nube al terminar.", 11, false, "TextSecondaryBrush"));
-        staging.Children.Add(PageFactory.Field("RUTA UNC", _sqlStaging));
+        var stagingHeader = new Grid
+        {
+            ColumnSpacing = 12,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } }
+        };
+        var stagingHeaderText = new StackPanel { Spacing = 5, Children =
+        {
+            PageFactory.Text("Carpeta temporal de SQL Server", 15, true),
+            PageFactory.Text("SQL Server guarda aquí el archivo .bak temporal antes de que YBackup lo procese.", 12, false, "TextSecondaryBrush")
+        } };
+        stagingHeader.Children.Add(stagingHeaderText);
+        var stagingHelp = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE897", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 18 },
+            Style = (Style)Application.Current.Resources["SecondaryButtonStyle"],
+            Width = 40, Height = 40, MinWidth = 40, Padding = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(stagingHelp, "Ayuda sobre el área temporal de SQL Server");
+        ToolTipService.SetToolTip(stagingHelp, "Ayuda sobre el área temporal de SQL Server");
+        stagingHelp.Click += async (_, _) => await ShowSqlStagingHelpAsync();
+        Grid.SetColumn(stagingHelp, 1);
+        stagingHeader.Children.Add(stagingHelp);
+        staging.Children.Add(stagingHeader);
+        staging.Children.Add(PageFactory.Field("TIPO DE RUTA", _sqlStagingMode));
+        void UpdateSqlStagingLabel() => _sqlStagingLabel.Text = LocalizationService.Translate(_sqlStagingMode.SelectedIndex == 0 ? "RUTA LOCAL" : "RUTA UNC");
+        _sqlStagingMode.SelectionChanged += (_, _) => UpdateSqlStagingLabel();
+        UpdateSqlStagingLabel();
+        var stagingPathRow = new Grid
+        {
+            ColumnSpacing = 8,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } }
+        };
+        stagingPathRow.Children.Add(_sqlStaging);
+        var browseStaging = PageFactory.Secondary("Examinar…", BrowseSqlStaging_Click);
+        Grid.SetColumn(browseStaging, 1);
+        stagingPathRow.Children.Add(browseStaging);
+        var stagingPathField = new StackPanel { Spacing = 5, Children = { _sqlStagingLabel, stagingPathRow } };
+        staging.Children.Add(stagingPathField);
         staging.Children.Add(_stagingStatus);
         staging.Children.Add(PageFactory.Primary("Guardar ruta temporal", (_, _) =>
         {
             var value = _sqlStaging.Text.Trim();
-            if (!value.StartsWith("\\\\", StringComparison.Ordinal)) { _stagingStatus.Text = "La ruta debe ser UNC y empezar por \\\\."; _stagingStatus.Foreground = PageFactory.Brush("OrangeBrush"); return; }
+            var isUnc = value.StartsWith("\\\\", StringComparison.Ordinal);
+            var wantsUnc = _sqlStagingMode.SelectedIndex == 1;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                _stagingStatus.Text = "Indica una carpeta temporal.";
+                _stagingStatus.Foreground = PageFactory.Brush("OrangeBrush");
+                return;
+            }
+            if (wantsUnc != isUnc)
+            {
+                _stagingStatus.Text = wantsUnc
+                    ? "La ruta UNC debe empezar por \\\\. Ejemplo: \\\\servidor\\recurso\\YBackup."
+                    : "La ruta local debe ser una carpeta de disco, por ejemplo C:\\Temp\\SQL, no una ruta UNC."
+                ;
+                _stagingStatus.Foreground = PageFactory.Brush("OrangeBrush");
+                return;
+            }
             try
             {
                 Preferences.Set("Database.SqlServerStagingPath", Path.GetFullPath(value));
+                Preferences.Set("Database.SqlServerStagingMode", wantsUnc ? "UNC" : "Local");
                 _stagingStatus.Text = "Ruta temporal SQL Server guardada.";
                 _stagingStatus.Foreground = PageFactory.Brush("GreenBrush");
             }
@@ -419,6 +486,45 @@ public sealed class SettingsPage : UserControl
         WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.CurrentWindow!));
         var file = await picker.PickSingleFileAsync();
         if (file is not null) _mySqlDumpPath.Text = file.Path;
+    }
+
+    private async Task ShowSqlStagingHelpAsync()
+    {
+        var content = new StackPanel { Spacing = 10 };
+        content.Children.Add(PageFactory.Text("Cuando el destino final es una unidad en la nube, SQL Server crea aquí el archivo .bak y YBackup lo empaqueta antes de subirlo. Esta carpeta temporal es distinta de la carpeta de destino. Para destinos locales, el archivo .bak se escribe directamente en el destino.", 12, false, "TextSecondaryBrush"));
+        content.Children.Add(PageFactory.Section("Ruta local", "Úsala si SQL Server está instalado en este mismo equipo."));
+        content.Children.Add(PageFactory.Text("Ejemplo: C:\\Temp\\SQL. SQL Server escribe en el disco local del equipo donde se ejecuta el servicio. Concede permiso de modificación a la identidad del servicio SQL Server y a la cuenta de Windows que ejecuta YBackup.", 11, false, "TextSecondaryBrush"));
+        content.Children.Add(PageFactory.Text("En la instancia predeterminada, la identidad suele ser NT SERVICE\\MSSQLSERVER; comprueba el nombre real en SQL Server Configuration Manager o con la consulta sys.dm_server_services.", 11, false, "TextSecondaryBrush"));
+        content.Children.Add(PageFactory.Section("Ruta UNC", "Úsala si SQL Server está en otro equipo o si necesitas una carpeta compartida."));
+        content.Children.Add(PageFactory.Text("Ejemplo: \\\\servidor\\recurso\\YBackup. La identidad del servicio SQL Server necesita permiso de escritura en el recurso compartido y en Seguridad (NTFS). La cuenta que ejecuta YBackup también necesita acceso para leer y limpiar los archivos temporales. Las unidades de red asignadas, como Z:, no suelen estar disponibles para los servicios.", 11, false, "TextSecondaryBrush"));
+        content.Children.Add(PageFactory.Text("Si usa una cuenta virtual, en la red el servicio puede identificarse con la cuenta del equipo, como DOMINIO\\EQUIPO$. Comprueba la identidad exacta antes de conceder permisos.", 11, false, "TextSecondaryBrush"));
+        content.Children.Add(PageFactory.Text("Si eliges una ruta local, el servidor SQL debe ser este equipo. Si el servidor es remoto, elige UNC y usa una ruta que el servicio de SQL Server pueda alcanzar.", 11, false, "TextSecondaryBrush"));
+        var dialog = new ContentDialog
+        {
+            Title = "Ayuda: área temporal de SQL Server",
+            Content = PageFactory.HelpScroll(content, Math.Clamp(XamlRoot.Size.Height * 0.55, 220, 460)),
+            RequestedTheme = MainWindow.ActiveTheme,
+            CloseButtonText = "Cerrar",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        var helpScroll = (ScrollView)dialog.Content;
+        dialog.Opened += (_, _) => helpScroll.Focus(FocusState.Programmatic);
+        using var wheel = new HelpWheelInput(helpScroll);
+        await dialog.PrepareForLanguage().ShowAsync();
+    }
+
+    private async void BrowseSqlStaging_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new Windows.Storage.Pickers.FolderPicker
+        {
+            SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder,
+            ViewMode = Windows.Storage.Pickers.PickerViewMode.List
+        };
+        picker.FileTypeFilter.Add("*");
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(App.CurrentWindow!));
+        var folder = await picker.PickSingleFolderAsync();
+        if (folder is not null) _sqlStaging.Text = folder.Path;
     }
 
     private static Windows.UI.Color ParseSwatch(string value) => Windows.UI.Color.FromArgb(
